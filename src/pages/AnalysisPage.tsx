@@ -168,7 +168,7 @@ export default function AnalysisPage() {
 
       const { data: attempt } = await supabase.from("test_attempts").select("*")
         .eq("test_id", testId).eq("user_id", user.id).single();
-      if (!attempt) { navigate("/tests"); return; }
+      if (!attempt || !attempt.completed_at) { toast.error("Complete the test before viewing analysis."); navigate("/tests"); return; }
 
       const timePerQuestion: Record<string, number> = (attempt as any).time_per_question || {};
       const hasTimeData = Object.keys(timePerQuestion).length > 0;

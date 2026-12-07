@@ -29,6 +29,7 @@ const RealExamCalculator = lazy(() => import("./pages/RealExamCalculator"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const QuestionBankPage = lazy(() => import("./pages/QuestionBankPage"));
+const FoundationPracticePage = lazy(() => import("./pages/FoundationPracticePage"));
 const AnalysisPage = lazy(() => import("./pages/AnalysisPage"));
 const SolutionsPage = lazy(() => import("./pages/SolutionsPage"));
 const TestSeriesEnrollment = lazy(() => import("./pages/TestSeriesEnrollment"));
@@ -126,6 +127,7 @@ const App = () => (
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/tests" element={<TestLibrary />} />
                 <Route path="/question-bank" element={<QuestionBankPage />} />
+                <Route path="/question-bank/foundation" element={<FoundationPracticePage />} />
                 <Route path="/test/:testId" element={<NormalTestInterface />} />
                 <Route path="/test/:testId/analysis" element={<AnalysisPage />} />
                 <Route path="/analysis/:testId" element={<AnalysisPage />} />
