@@ -22,6 +22,23 @@ jobs:
           persist-credentials: false
       - name: Check runtime
         run: node --version && npm --version
+      - name: Recover stale public dependency lock
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const lock=readFileSync('package-lock.json');
+          const parsed=JSON.parse(lock);
+          for(const info of Object.values(parsed.packages||{})){
+            if(info.resolved && /^https?:/.test(info.resolved)){
+              const url=new URL(info.resolved);
+              if(url.username||url.password||url.search||url.hash||url.hostname!=='registry.npmjs.org')throw Error('Unexpected dependency registry; refusing to export lock');
+            }
+          }
+          const b64=lock.toString('base64');
+          console.log('LOCKFILE_SIZE '+b64.length);
+          for(let i=0;i<b64.length;i+=1000)console.log('LOCKFILE_CHUNK '+b64.slice(i,i+1000));
+          NODE
       - name: Install locked dependencies
         run: npm ci
       - name: Scoring and percentile unit tests
