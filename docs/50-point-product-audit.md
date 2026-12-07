@@ -52,13 +52,16 @@ Scope: source inspection of main 9de1d2b, live production deployment, and read-o
 | 46 | Foundation study progress lost on refresh | src/pages/FoundationPracticePage.tsx; src/pages/FoundationCoursesPage.tsx | Patched (device-local) |
 | 47 | Question bank and result bookmarks obscure request failure | src/pages/QuestionBankPage.tsx; src/pages/AnalysisPage.tsx | Patched (request-race review pending) |
 | 48 | Sitemap includes missing/private routes and social metadata is wrong | public/sitemap.xml; index.html | Patched |
-| 49 | DPP server trusts client score and broad read policy exposes restricted questions | Live dpp_attempts/dpp_questions RLS | Open: server grading, institutional scope, transaction-safe migration and smoke tests required |
+| 49 | DPP server trusts client score and broad read policy exposes restricted questions | Live dpp_attempts/dpp_questions RLS | Patched: restrictive access policies and server scoring; rollback test passed and live migration applied |
 | 50 | Commercial release security and content quality not independently certified | Supabase advisors; previous dependency audit; content/launch | Open: RPC privilege review, dependency upgrades, payment reconciliation, real browser E2E and independent academic review |
 
 ## Release gates and limitations
 - Preview build and CI must pass before merging. Current automated tests cover pure logic, not an authenticated user journey.
-- DPP access and scoring require a server-side solution. Live RLS allows broad platform DPP question reads and client attempt score writes. Do not claim timed DPPs are secure examinations. Preserve institution-specific access and teacher workflows when changing policies.
+- DPP access and scoring now have server-side guards. Live DPP restrictive release/entitlement rules and server grading were applied after rollback-only smoke tests. DPPs remain learning practice, not secure examinations. Institutional role browser journeys remain unverified.
 - Live advisor reported 27 anonymously callable SECURITY DEFINER functions. Some are intentional helpers for RLS, others are trigger-only or admin RPCs; do not revoke blindly. Review grants, callers, privilege checks and search paths, then test each role.
 - Verify recovery-email redirect allowlist and actual password-reset delivery, Google/Apple OAuth, payment sandbox and retry reconciliation. Contact opens an email draft; mailbox delivery is not verified. Device-local progress is not cloud synchronization.
 - The source bank is largely parameterized foundation practice; independent academic review and full curriculum coverage remain necessary.
 - Additional schema mismatch: live tests table does not have total_questions/total_marks despite UI reading these optional fields. Derive accurate public metadata without reading answer keys; future migration required.
+
+## Related discovery: empty DPP section
+Production held zero DPP sets and questions. Seeded 15 public untimed foundation sets with 150 distinct bank questions not used in the mock papers. Server scoring migration was applied after a rollback-only access/score test; the source and reproducible seed are tracked under `docs/staging-review`. Counter-maintenance RPC is now restricted to the trusted server. Full browser and gateway verification remain release gates.

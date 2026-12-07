@@ -135,7 +135,7 @@ export default function DPPPractice() {
 
     // Save attempt
     if (user) {
-      const {error}=await supabase.from('dpp_attempts').insert({
+      const {data:stored,error}=await supabase.from('dpp_attempts').insert({
         user_id: user.id,
         dpp_id: dppId!,
         answers: answers as any,
@@ -143,8 +143,9 @@ export default function DPPPractice() {
         total_marks: maxMarks,
         completed_at: new Date().toISOString(),
         time_taken_seconds: Math.floor((Date.now() - startTime) / 1000),
-      });
+      }).select("score,total_marks").single();
       if(error)toast({title:"Practice result not saved",description:"Your result is shown locally; the server did not save it.",variant:"destructive"});
+      else if(stored)setScore(s=>({...s,marks:stored.score??s.marks,maxMarks:stored.total_marks??s.maxMarks}));
     }
   };
 
