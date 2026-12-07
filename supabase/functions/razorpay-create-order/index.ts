@@ -20,11 +20,6 @@ Deno.serve(async (req) => {
   try {
     const keyId = Deno.env.get('RAZORPAY_KEY_ID')
     const keySecret = Deno.env.get('RAZORPAY_KEY_SECRET')
-    if (!keyId || !keySecret) {
-      return new Response(JSON.stringify({ error: 'Payment gateway is not configured yet' }), {
-        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
 
     // Authenticate the caller
     const authHeader = req.headers.get('Authorization')
@@ -156,6 +151,12 @@ Deno.serve(async (req) => {
       })
     }
 
+    if (!keyId || !keySecret) {
+      return new Response(JSON.stringify({ error: 'Payment gateway is not configured yet' }), {
+        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     // Create Razorpay order (amount in paise)
     const amountPaise = Math.round(finalPrice * 100)
     const receipt = `b${batch.id.slice(0, 8)}u${user.id.slice(0, 8)}${Date.now().toString(36)}`.slice(0, 40)
@@ -190,6 +191,7 @@ Deno.serve(async (req) => {
       status: 'pending',
       provider: 'razorpay',
       transaction_id: order.id,
+      provider_order_id: order.id,
       metadata: { coupon_code: coupon?.code ?? null, original_price: basePrice, discount, razorpay_order_id: order.id },
     }).select('id').single()
     if (payErr) throw payErr

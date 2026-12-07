@@ -38,7 +38,7 @@ Deno.serve(async req => {
     if (!capturedPaymentMatches(gateway, record, orderId, gatewayPaymentId)) return respond(409, { error: 'Payment has not been confirmed for this order. Do not pay again; retry verification or contact support.' })
     const metadata = record.metadata && typeof record.metadata === 'object' && !Array.isArray(record.metadata) ? record.metadata : {}
     const { data: updated, error: updateError } = await admin.from('payments')
-      .update({ status: 'completed', transaction_id: gatewayPaymentId, metadata: { ...metadata, razorpay_order_id: orderId, razorpay_payment_id: gatewayPaymentId } })
+      .update({ status: 'completed', transaction_id: gatewayPaymentId, provider_payment_id: gatewayPaymentId, metadata: { ...metadata, razorpay_order_id: orderId, razorpay_payment_id: gatewayPaymentId } })
       .eq('id', paymentId).eq('user_id', user.id).eq('status', 'pending').eq('transaction_id', record.transaction_id).select('id, coupon_id').maybeSingle()
     if (updateError) throw updateError
     if (!updated) {

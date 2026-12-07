@@ -137,7 +137,7 @@ serve(async (req) => {
         return result;
       });
     } else {
-      const { data: testQuestions, error: questionsError } = await supabaseClient
+      const { data: testQuestions, error: questionsError } = await supabaseAdmin
         .from("test_questions")
         .select(`
           order_index, question_id,

@@ -150,14 +150,14 @@ serve(async (req) => {
       .maybeSingle();
 
     if (overrideError) {
-      console.warn("Failed to load test overrides", overrideError);
+      throw new Error("Failed to verify test overrides");
     } else if (override) {
       overrideExtraTime = override.extra_time_minutes ?? 0;
       overrideSubmitDisabled = override.submit_disabled ?? false;
       overrideResultDelay = override.result_release_delay_minutes ?? overrideResultDelay;
     }
 
-    const { data: attempt, error: attemptError } = await supabaseClient
+    const { data: attempt, error: attemptError } = await admin
       .from("test_attempts")
       .insert({
         test_id: test_id,
