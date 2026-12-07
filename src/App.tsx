@@ -11,7 +11,6 @@ import ProfileGuard from "@/components/ProfileGuard";
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const ContactPage = lazy(() => import("./pages/ContactPage"));
-const CoursePage = lazy(() => import("./pages/CoursePage"));
 const FAQPage = lazy(() => import("./pages/FAQPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 const TermsPage = lazy(() => import("./pages/TermsPage"));
@@ -98,7 +97,7 @@ const App = () => (
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/contact" element={<ContactPage />} />
                 <Route path="/courses" element={<Navigate to="/batches" replace />} />
-                <Route path="/course/:courseId" element={<CoursePage />} />
+                <Route path="/course/:courseId" element={<Navigate to="/batches" replace />} />
                 <Route path="/pricing" element={<Navigate to="/batches" replace />} />
                 <Route path="/faq" element={<FAQPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />

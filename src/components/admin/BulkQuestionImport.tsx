@@ -48,8 +48,31 @@ function validateRow(row: Record<string, string>, idx: number): ParsedRow {
   if (qType && !VALID_TYPES.includes(qType)) errors.push(`Invalid question_type: ${qType}`);
   const diff = row.difficulty?.toString().trim().toLowerCase();
   if (diff && !VALID_DIFFICULTIES.includes(diff)) errors.push(`Invalid difficulty: ${diff}`);
-  if (row.marks && isNaN(Number(row.marks))) errors.push("marks must be a number");
-  if (row.negative_marks && isNaN(Number(row.negative_marks))) errors.push("negative_marks must be a number");
+  const subject = row.subject?.trim();
+  if (subject && !Object.prototype.hasOwnProperty.call(JEE_SYLLABUS, subject)) errors.push("Unknown subject");
+  const numberPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+  for (const field of ["marks", "negative_marks", "time_seconds"]) {
+    const raw = row[field]?.trim();
+    if (!raw) continue;
+    const value = Number(raw);
+    if (!numberPattern.test(raw) || !Number.isFinite(value) || value < 0 ||
+        (field !== "negative_marks" && value === 0) ||
+        (field === "time_seconds" && !Number.isInteger(value))) errors.push(`Invalid ${field}`);
+  }
+  const ca = row.correct_answer?.trim() || "";
+  if (qType === "integer") {
+    if (!numberPattern.test(ca) || !Number.isFinite(Number(ca))) errors.push("Numerical answer must be a finite number");
+  } else if (qType === "single_correct" || qType === "multiple_correct") {
+    const present = [1, 2, 3, 4].map(i => Boolean(row[`option_${i}`]?.trim() || row[`option_${i}_image`]?.trim()));
+    if (present.some(v => !v)) errors.push("All four options must contain text or an image");
+    const keys = ca.split(",").map(v => v.trim().toUpperCase()).map(v => /^[1-4]$/.test(v) ? "ABCD"[Number(v)-1] : v);
+    if (keys.some(k => !/^[A-D]$/.test(k)) || new Set(keys).size !== keys.length ||
+        (qType === "single_correct" && keys.length !== 1)) errors.push("Invalid or duplicate answer key");
+  }
+  for (const field of ["question_image_url", "solution_image_url", "option_1_image", "option_2_image", "option_3_image", "option_4_image"]) {
+    const url = row[field]?.trim();
+    if (url && !/^https:\/\/[^\s]+$/i.test(url) && !/^\/(?!\/)[^\s]+$/.test(url)) errors.push(`Invalid image URL: ${field}`);
+  }
   return { rowIndex: idx, data: row, errors, valid: errors.length === 0 };
 }
 
