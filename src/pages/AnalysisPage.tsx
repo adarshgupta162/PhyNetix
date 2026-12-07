@@ -1,3 +1,4 @@
+import { readCalibration, predictPercentile, type Calibration } from "@/lib/percentilePrediction";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -105,6 +106,7 @@ export default function AnalysisPage() {
   const [activeTab, setActiveTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [testName, setTestName] = useState("");
+  const [calibration, setCalibration] = useState<Calibration | null>(null);
   const [subjects, setSubjects] = useState<SubjectData[]>([]);
   const [questions, setQuestions] = useState<QuestionData[]>([]);
   const [rankData, setRankData] = useState<RankData | null>(null);
@@ -160,8 +162,9 @@ export default function AnalysisPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { navigate("/auth"); return; }
 
-      const { data: test } = await supabase.from("tests").select("name, duration_minutes").eq("id", testId).single();
+      const { data: test } = await supabase.from("tests").select("name, duration_minutes, instructions_json").eq("id", testId).single();
       if (!test) { navigate("/tests"); return; }
+      setCalibration(readCalibration(test.instructions_json));
 
       const { data: attempt } = await supabase.from("test_attempts").select("*")
         .eq("test_id", testId).eq("user_id", user.id).single();
@@ -423,6 +426,7 @@ export default function AnalysisPage() {
     })),
   [questions, bookmarkedIds]);
 
+  const prediction = calibration ? predictPercentile(stats.score, calibration) : null;
   const timeProgress = stats.totalTimeSeconds > 0 ? (stats.timeUsedSeconds / stats.totalTimeSeconds) * 100 : 0;
 
   if (loading) {
@@ -457,6 +461,11 @@ export default function AnalysisPage() {
                 subjects={subjects.map(s => ({ name: s.name, score: s.score, total: s.total, color: s.color }))}
                 onViewSolutions={handleViewSolutions}
               />
+              {calibration && <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Expected percentile · {calibration.difficulty} paper</p>
+                <div className="mt-2 text-3xl font-semibold tabular-nums">{prediction ? prediction.percentile.toFixed(2) : "Not available"}</div>
+                <p className="mt-2 text-sm text-muted-foreground">{prediction ? (prediction.exact ? "Based on an administrator benchmark." : `Interpolated between ${prediction.lower.score} and ${prediction.upper.score} marks.`) : "Your score is outside the calibrated range."} This is an estimate, not an official exam percentile or your actual platform rank.</p>
+              </section>}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {subjects.map((subject, index) => (
                   <SubjectCard key={subject.name} {...subject} onReviewMistakes={() => handleReviewMistakes(subject.name)} delay={index} />
