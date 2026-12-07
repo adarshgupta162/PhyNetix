@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { lazy, Suspense, Component, type ReactNode } from "react";
+import React, { lazy, Suspense, Component, type ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
 import { BrowserRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -19,6 +19,7 @@ class AppErrorBoundary extends Component<{children:ReactNode},{failed:boolean}> 
 }
 function RootRoutes(){
   const location=useLocation();
+  React.useEffect(()=>{const publicRoute=["/","/about","/contact","/faq","/privacy","/terms","/refund","/register-institute"].includes(location.pathname);let tag=document.querySelector<HTMLMetaElement>('meta[name="robots"]');if(!tag){tag=document.createElement("meta");tag.name="robots";document.head.appendChild(tag);}tag.content=publicRoute?"index,follow":"noindex,follow";const canonical=document.querySelector<HTMLLinkElement>('link[rel="canonical"]');if(canonical)canonical.href="https://www.phynetix.me"+location.pathname;},[location.pathname]);
   const params=new URLSearchParams(location.search);
   const hash=new URLSearchParams(location.hash.slice(1));
   const callback=["code","error","error_description","token_hash","type","access_token"].some(key=>params.has(key)||hash.has(key));

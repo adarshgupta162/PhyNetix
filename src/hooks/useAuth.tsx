@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useRef } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -22,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const activeUser=useRef<string|null>(null);
   const [viewMode, setViewMode] = useState<'admin' | 'student'>('student');
 
   const checkAdminRole = useCallback(async (userId: string): Promise<boolean> => {
@@ -36,11 +37,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .maybeSingle().then(result => { clearTimeout(timer); return result; }, error => { clearTimeout(timer); throw error; });
     
     const adminStatus = !!data && !error;
+    if(activeUser.current!==userId)return false;
     setIsAdmin(adminStatus);
     // Set view mode based on role
     if (adminStatus) {
-      const savedMode = localStorage.getItem('viewMode') as 'admin' | 'student' | null;
-      setViewMode(savedMode || 'admin');
+      const savedMode = localStorage.getItem('viewMode');
+      setViewMode(savedMode==='student'?'student':'admin');
     } else {
       setViewMode('student');
     }
@@ -84,6 +86,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!isMounted) return;
 
+      const next=session?.user?.id??null;
+      if(activeUser.current!==next){setIsAdmin(false);setViewMode('student');}
+      activeUser.current=next;
       setSession(session);
       setUser(session?.user ?? null);
 
@@ -102,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data: { session } } = await supabase.auth.getSession();
         if (!isMounted) return;
 
+        activeUser.current=session?.user?.id??null;
         setSession(session);
         setUser(session?.user ?? null);
 
@@ -149,6 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     if (!error && data.user) {
       // Check admin status immediately after sign in
+      activeUser.current=data.user.id;
       const adminStatus = await checkAdminRole(data.user.id);
       return { error: null, isAdmin: adminStatus };
     }
@@ -160,7 +167,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsAdmin(false);
     setViewMode('student');
     localStorage.removeItem('viewMode');
-    await supabase.auth.signOut();
+    const {error}=await supabase.auth.signOut();if(error)throw error;
+    activeUser.current=null;
   };
 
   return (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useBatch } from "@/hooks/useBatches";
 import { useAuth } from "@/hooks/useAuth";
@@ -35,6 +35,8 @@ export default function CheckoutPage() {
   const [applying, setApplying] = useState(false);
   const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const enrollmentLock=useRef(false);
+  const [verificationPending,setVerificationPending]=useState(false);
   const [studentDetails, setStudentDetails] = useState({
     full_name: "", phone: "", academic_status: "", country: "", state: "", city: "",
   });
@@ -66,10 +68,11 @@ export default function CheckoutPage() {
   const basePrice = batch?.price ?? 0;
   const discount = coupon?.computed_discount ?? 0;
   const finalPrice = Math.max(0, basePrice - discount);
-  const canEnroll = true;
+  const canEnroll = !verificationPending && !!batch?.is_active && batch.is_published===true && (!batch.enrollment_deadline||Date.parse(batch.enrollment_deadline)>Date.now());
 
   const handleApplyCoupon = async () => {
     if (!couponCode.trim() || !batchId) return;
+    if(applying||submitting)return;
     setApplying(true);
     setCoupon(null);
     try {
@@ -96,6 +99,7 @@ export default function CheckoutPage() {
       let computed = c.discount_type === "percentage"
         ? Math.round((basePrice * Number(c.discount_value)) / 100)
         : Number(c.discount_value);
+      if(!Number.isFinite(computed)||computed<0)throw Error("Invalid coupon discount");
       computed = Math.min(computed, basePrice);
       setCoupon({ id: c.id, code: c.code, discount_type: c.discount_type, discount_value: Number(c.discount_value), computed_discount: computed });
       toast.success("Coupon applied");
@@ -111,25 +115,29 @@ export default function CheckoutPage() {
       if ((window as any).Razorpay) return resolve(true);
       const s = document.createElement("script");
       s.src = "https://checkout.razorpay.com/v1/checkout.js";
-      s.onload = () => resolve(true);
-      s.onerror = () => resolve(false);
+      const timer=setTimeout(()=>{s.remove();resolve(false);},12000);
+      s.onload = () => {clearTimeout(timer);resolve(!!(window as any).Razorpay);};
+      s.onerror = () => {clearTimeout(timer);s.remove();resolve(false);};
       document.body.appendChild(s);
     });
 
   const done = () => {
     queryClient.invalidateQueries({ queryKey: ["enrollments"] });
     queryClient.invalidateQueries({ queryKey: ["payment-history"] });
+    queryClient.invalidateQueries({queryKey:["enrollment"]});
+    queryClient.invalidateQueries({queryKey:["enrolled-batch-ids"]});
     toast.success("Enrolled successfully!");
     navigate("/my-batches");
   };
 
   const handleEnroll = async () => {
+    if(enrollmentLock.current||!canEnroll)return;
     if (!user || !batchId || !batch) { toast.error("Please log in"); return; }
-    if (!studentDetails.full_name.trim() || !studentDetails.phone.trim() || !user.email) {
+    if (!studentDetails.full_name.trim() || !/^\+?[0-9][0-9 ()-]{6,19}$/.test(studentDetails.phone.trim()) || !user.email) {
       toast.error("Add your name and phone number to continue.");
       return;
     }
-    setSubmitting(true);
+    enrollmentLock.current=true;setSubmitting(true);
     try {
       const { error: profileError } = await supabase.from("profiles").upsert({
         id: user.id,
@@ -151,7 +159,7 @@ export default function CheckoutPage() {
         throw new Error(msg);
       }
       if (data?.error) throw new Error(data.error);
-      if (data.free) { done(); setSubmitting(false); return; }
+      if (data.free) { done(); enrollmentLock.current=false;setSubmitting(false); return; }
 
       if (!(await loadRazorpay())) throw new Error("Could not load payment window");
       const rzp = new (window as any).Razorpay({
@@ -166,17 +174,17 @@ export default function CheckoutPage() {
           const { data: v, error: vErr } = await supabase.functions.invoke("razorpay-verify-payment", {
             body: { ...resp, payment_id: data.payment_id },
           });
-          setSubmitting(false);
-          if (vErr || !v?.success) { toast.error("Payment verification failed"); return; }
+          setSubmitting(false);enrollmentLock.current=false;
+          if (vErr || !v?.success) { setVerificationPending(true);toast.error("Payment not yet confirmed. Do not pay again; check Payment History or contact support."); return; }
           done();
         },
-        modal: { ondismiss: () => { setSubmitting(false); toast.info("Payment cancelled"); } },
+        modal: { ondismiss: () => { enrollmentLock.current=false;setSubmitting(false); toast.info("Payment cancelled"); } },
       });
       rzp.on("payment.failed", (r: any) => toast.error(r?.error?.description || "Payment failed"));
       rzp.open();
     } catch (e: any) {
       toast.error(e?.message || "Enrollment failed");
-      setSubmitting(false);
+      enrollmentLock.current=false;setSubmitting(false);
     }
   };
 
@@ -251,7 +259,7 @@ export default function CheckoutPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Payment</CardTitle>
-                <CardDescription>Pay securely with Razorpay (UPI, cards, netbanking)</CardDescription>
+                <CardDescription>{finalPrice===0?"No payment required for this enrollment.":"Pay securely with Razorpay (UPI, cards, netbanking)"}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-3">
@@ -294,7 +302,7 @@ export default function CheckoutPage() {
                     <div className="relative flex-1">
                       <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                       <Input id="coupon" placeholder="Enter coupon code" value={couponCode}
-                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())} className="pl-9" />
+                        onChange={(e) => {setCouponCode(e.target.value.toUpperCase());setCoupon(null);}} className="pl-9" />
                     </div>
                     <Button variant="secondary" onClick={handleApplyCoupon} disabled={applying || !couponCode.trim()}>
                       {applying ? "Applying..." : "Apply"}
@@ -308,6 +316,7 @@ export default function CheckoutPage() {
                   <div className="flex items-center gap-2 text-sm"><CheckCircle className="w-4 h-4 text-primary" />Instant access after payment</div>
                 </div>
               </CardContent>
+              {verificationPending&&<p role="alert" className="px-6 pb-3 text-sm text-amber-500">Payment confirmation is pending. Do not pay again. <a className="underline" href="/payments">Check payment history</a> or contact support.</p>}
               <CardFooter>
                 <Button className="w-full" size="lg" onClick={handleEnroll} disabled={!canEnroll || submitting}>
                   {submitting ? "Processing..." : finalPrice === 0 ? "Enroll Now (Free)" : `Pay ₹${finalPrice.toLocaleString('en-IN')}`}

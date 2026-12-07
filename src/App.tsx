@@ -105,7 +105,7 @@ const App = () => (
                 {/* Authentication Pages */}
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/login" element={<AuthPage />} />
-                <Route path="/signup" element={<AuthPage />} />
+                <Route path="/signup" element={<Navigate to="/auth?mode=signup" replace />} />
                 <Route path="/staff-login" element={<StaffAuthPage />} />
                 {/* Institute Management */}
                 <Route path="/register-institute" element={<RegisterInstitutePage />} />

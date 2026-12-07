@@ -30,6 +30,7 @@ const navItems = [
 const titles: Record<string, string> = {
   "/dashboard": "Dashboard", "/my-batches": "My Batches", "/tests": "Test Library",
   "/dpps": "Daily Practice Problems", "/analytics": "Analytics", "/real-exam-calculator": "Real Exam Calculator", "/settings": "Settings",
+  "/question-bank": "Question Bank", "/question-bank/foundation": "Foundation Practice", "/question-bank/foundation/courses": "Foundation Courses",
   "/profile": "My Profile", "/payments": "Payment History", "/batches": "Explore Courses",
 };
 
@@ -71,7 +72,7 @@ export default function StudentWorkspaceLayout({ children }: { children: React.R
     return () => { void supabase.removeChannel(channel); };
   }, [user]);
 
-  const logout = async () => { await signOut(); navigate("/auth"); };
+  const logout = async () => { try{await signOut();navigate("/auth",{replace:true});}catch{window.alert("Sign out failed. Please retry.");} };
   const markRead = async (id: string) => {
     if (!user) return;
     const { error } = await supabase.from("notifications").update({ is_read: true }).eq("id", id).eq("user_id", user.id);
@@ -83,7 +84,7 @@ export default function StudentWorkspaceLayout({ children }: { children: React.R
     if (!error) setNotices((items) => items.map((item) => ({ ...item, is_read: true })));
   };
 
-  if (!isLoading && !user) return <Navigate to="/auth" replace/>;
+  if (!isLoading && !user) return <Navigate to={"/auth?next="+encodeURIComponent(location.pathname+location.search+location.hash)} replace/>;
   if (isLoading) return <div className="min-h-screen bg-[#050A12] grid place-items-center"><div className="h-8 w-8 rounded-full border-2 border-[#233A54] border-t-[#36A9FF] animate-spin" /></div>;
 
   const Sidebar = ({ mobile = false }: { mobile?: boolean }) => (

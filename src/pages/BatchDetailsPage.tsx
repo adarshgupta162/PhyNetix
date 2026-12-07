@@ -1,3 +1,4 @@
+import { latestDate } from "@/lib/productIntegrity";
 import { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -27,8 +28,9 @@ export default function BatchDetailsPage() {
   const { batchId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { data: batch, isLoading } = useBatch(batchId);
-  const { data: batchTests = [] } = useBatchTests(batchId);
+  const { data: batch, isLoading,isError,refetch } = useBatch(batchId);
+  const { data: allTests = [],isLoading:testsLoading,isError:testsError,refetch:retryTests } = useBatchTests(batchId);
+  const batchTests=useMemo(()=>allTests.filter(item=>item.tests?.is_published===true),[allTests]);
   const { data: sections = [] } = useCourseSections(batchId);
   const { isEnrolled, enrollment } = useIsEnrolled(batchId);
   const [selectedSection, setSelectedSection] = useState("all");
@@ -62,6 +64,7 @@ export default function BatchDetailsPage() {
     <Skeleton className="h-8 w-40 bg-white/5" /><Skeleton className="h-64 rounded-2xl bg-white/5" /><div className="grid gap-5 lg:grid-cols-[1fr_320px]"><Skeleton className="h-96 rounded-2xl bg-white/5" /><Skeleton className="h-72 rounded-2xl bg-white/5" /></div>
   </div></DashboardLayout>;
 
+  if(isError)return <DashboardLayout><div role="alert" className="p-6">Unable to load batch. <Button onClick={()=>void refetch()}>Retry</Button></div></DashboardLayout>;
   if (!batch) return <DashboardLayout><div className="mx-auto max-w-4xl py-24 text-center text-white"><h1 className="text-2xl font-semibold">Batch not found</h1><Button onClick={() => navigate("/batches")} className="mt-5">Browse batches</Button></div></DashboardLayout>;
 
   return <DashboardLayout>
@@ -122,7 +125,7 @@ export default function BatchDetailsPage() {
               <div><h2 className="text-sm font-semibold text-white">Tests in this batch</h2><p className="mt-1 text-[11px] text-slate-500">{filteredTests.length} of {batchTests.length} tests</p></div>
               {sections.length > 0 && <Select value={selectedSection} onValueChange={setSelectedSection}><SelectTrigger className="h-9 w-44 border-white/10 bg-white/[0.03] text-xs text-slate-200"><SelectValue placeholder="All sections" /></SelectTrigger><SelectContent><SelectItem value="all">All sections</SelectItem>{sections.map((section: any) => <SelectItem key={section.id} value={section.id}>{section.name}</SelectItem>)}<SelectItem value="__none__">Unsectioned</SelectItem></SelectContent></Select>}
             </div>
-            {filteredTests.length ? <div className="mt-4 space-y-3">{filteredTests.map((item: any) => item.tests && <TestListCard key={item.id} hideAttempt test={{ id: item.tests.id, name: item.tests.name, syllabus: item.tests.syllabus, syllabus_subtitle: item.tests.syllabus_subtitle, duration_minutes: item.tests.duration_minutes || 0, total_questions: item.tests.total_questions ?? undefined, total_marks: item.tests.total_marks ?? undefined, scheduled_at: item.tests.scheduled_at }} />)}</div> : <div className="py-10 text-center"><FileText size={24} className="mx-auto text-slate-600" /><p className="mt-3 text-xs text-slate-500">No tests are listed in this section yet.</p></div>}
+            {testsLoading?<p role="status" className="p-4">Loading tests…</p>:testsError?<div role="alert" className="p-4">Unable to load tests. <Button onClick={()=>void retryTests()}>Retry</Button></div>:filteredTests.length ? <div className="mt-4 space-y-3">{filteredTests.map((item: any) => item.tests && <TestListCard key={item.id} hideAttempt test={{ id: item.tests.id, name: item.tests.name, syllabus: item.tests.syllabus, syllabus_subtitle: item.tests.syllabus_subtitle, duration_minutes: item.tests.duration_minutes || 0, total_questions: item.tests.total_questions ?? undefined, total_marks: item.tests.total_marks ?? undefined, scheduled_at: latestDate(item.tests.scheduled_at,item.unlock_date) }} />)}</div> : <div className="py-10 text-center"><FileText size={24} className="mx-auto text-slate-600" /><p className="mt-3 text-xs text-slate-500">No tests are listed in this section yet.</p></div>}
             {isEnrolled && <Button variant="outline" onClick={() => navigate("/tests")} className="mt-4 w-full border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.07]">Open Test Library <ArrowUpRight size={14} className="ml-2" /></Button>}
           </section>
         </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -11,15 +11,16 @@ import { useNavigate } from "react-router-dom";
 export function JoinBatchByCode() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const lock=useRef(false);
   const qc = useQueryClient();
   const navigate = useNavigate();
 
   const handleJoin = async () => {
     const trimmed = code.trim().toUpperCase();
-    if (!trimmed) return;
-    setLoading(true);
+    if (!trimmed||lock.current) return;
+    lock.current=true;setLoading(true);
+    try{
     const { data, error } = await supabase.rpc("join_batch_with_code" as any, { _code: trimmed });
-    setLoading(false);
     if (error) {
       toast.error(error.message);
       return;
@@ -32,8 +33,10 @@ export function JoinBatchByCode() {
     toast.success("Joined batch successfully!");
     qc.invalidateQueries({ queryKey: ["enrolled-batch-ids"] });
     qc.invalidateQueries({ queryKey: ["batches"] });
+    qc.invalidateQueries({queryKey:["enrollments"]});qc.invalidateQueries({queryKey:["enrollment"]});
     setCode("");
     if (result.batch_id) navigate(`/batches/${result.batch_id}`);
+    }catch{toast.error("Could not join batch. Please retry.");}finally{lock.current=false;setLoading(false);}
   };
 
   return (

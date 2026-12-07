@@ -143,14 +143,16 @@ export default function AnalysisPage() {
 
     const isBookmarked = bookmarkedIds.has(questionId);
     if (isBookmarked) {
-      await supabase.from("question_bookmarks").delete()
-        .eq("user_id", user.id).eq("question_id", questionId);
+      const {error}=await supabase.from("question_bookmarks").delete()
+        .eq("user_id", user.id).eq("test_id",testId).eq("question_id", questionId);
+      if(error){toast.error("Could not remove bookmark");return;}
       setBookmarkedIds(prev => { const n = new Set(prev); n.delete(questionId); return n; });
       toast.success("Bookmark removed");
     } else {
-      await supabase.from("question_bookmarks").insert({
+      const {error}=await supabase.from("question_bookmarks").insert({
         user_id: user.id, test_id: testId, question_id: questionId,
       });
+      if(error){toast.error("Could not save bookmark");return;}
       setBookmarkedIds(prev => new Set(prev).add(questionId));
       toast.success("Question bookmarked");
     }

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useBatches } from "@/hooks/useBatches";
 import { useEnrolledBatchIds } from "@/hooks/useEnrollment";
@@ -23,13 +24,13 @@ interface BatchCatalogProps {
 }
 
 export function BatchCatalog({ showEnrollButtons = true }: BatchCatalogProps) {
-  const { data: batches, isLoading } = useBatches();
+  const { data: batches, isLoading,isError,refetch } = useBatches();
   const { data: enrolledBatchIds = [] } = useEnrolledBatchIds();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
 
   const filteredBatches = batches?.filter(batch => {
-    const matchesSearch = batch.name.toLowerCase().includes(search.toLowerCase()) ||
+    const matchesSearch = batch.name.toLowerCase().includes(search.trim().toLowerCase()) ||
       batch.short_description?.toLowerCase().includes(search.toLowerCase());
     const matchesCategory = category === "all" || batch.category === category;
     return matchesSearch && matchesCategory;
@@ -51,6 +52,7 @@ export function BatchCatalog({ showEnrollButtons = true }: BatchCatalogProps) {
     );
   }
 
+  if(isError)return <div role="alert" className="rounded-xl border p-6">Unable to load batches. <Button onClick={()=>void refetch()}>Retry</Button></div>;
   return (
     <div className="space-y-6">
       <JoinBatchByCode />

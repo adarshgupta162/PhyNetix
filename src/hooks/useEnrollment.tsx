@@ -1,3 +1,4 @@
+import { activeEnrollment } from "@/lib/productIntegrity";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
@@ -24,7 +25,7 @@ export function useUserEnrollments() {
         .order('enrolled_at', { ascending: false });
 
       if (error) throw error;
-      return data;
+      return (data||[]).filter(row=>activeEnrollment(row));
     },
     enabled: !!user,
   });
@@ -53,25 +54,6 @@ export function useEnrollmentForBatch(batchId: string | undefined) {
       if (error) throw error;
       if (enrollment) return enrollment;
 
-      // Fallback: if the auto-enroll trigger hasn't landed yet, check payments.
-      const { data: payment } = await supabase
-        .from('payments')
-        .select('id, status, batch_id, user_id')
-        .eq('user_id', user.id)
-        .eq('batch_id', batchId)
-        .eq('status', 'completed')
-        .limit(1)
-        .maybeSingle();
-      if (payment) {
-        return {
-          id: payment.id,
-          user_id: user.id,
-          batch_id: batchId,
-          status: 'active',
-          is_active: true,
-          payment_status: 'completed',
-        } as any;
-      }
       return null;
     },
     enabled: !!user && !!batchId,
@@ -84,7 +66,7 @@ export function useIsEnrolled(batchId: string | undefined) {
   const { data: enrollment, isLoading } = useEnrollmentForBatch(batchId);
   
   return {
-    isEnrolled: !!enrollment,
+    isEnrolled: activeEnrollment(enrollment),
     enrollment,
     isLoading,
   };
@@ -219,12 +201,12 @@ export function useEnrolledBatchIds() {
 
       const { data, error } = await supabase
         .from('batch_enrollments')
-        .select('batch_id')
+        .select('batch_id,status,is_active,expires_at')
         .eq('user_id', user.id)
         .eq('is_active', true);
 
       if (error) throw error;
-      return data.map(e => e.batch_id);
+      return data.filter(e=>activeEnrollment(e)).map(e => e.batch_id);
     },
     enabled: !!user,
   });
