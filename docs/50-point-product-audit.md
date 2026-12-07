@@ -65,3 +65,6 @@ Scope: source inspection of main 9de1d2b, live production deployment, and read-o
 
 ## Related discovery: empty DPP section
 Production held zero DPP sets and questions. Seeded 15 public untimed foundation sets with 150 distinct bank questions not used in the mock papers. Server scoring migration was applied after a rollback-only access/score test; the source and reproducible seed are tracked under `docs/staging-review`. Counter-maintenance RPC is now restricted to the trusted server. Full browser and gateway verification remain release gates.
+
+## Related commerce security finding
+The paid platform batch previously had a join code and the old RPC accepted it as free enrollment. The corrected RPC restricts joining to active institute invitations, enforces enrollment deadlines, checks active entitlement and revokes anonymous access; a rollback-only test confirmed the paid-platform bypass is rejected. Existing enrollments were not altered.
