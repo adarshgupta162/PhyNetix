@@ -1,7 +1,7 @@
 name: Launch verification
 on:
   push:
-    branches: [main, 'launch-readiness-*']
+    branches: [main, 'launch-readiness-*', 'performance/**', 'quality/**']
   pull_request:
     branches: [main]
 permissions:
