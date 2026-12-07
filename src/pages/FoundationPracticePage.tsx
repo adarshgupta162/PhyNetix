@@ -1,21 +1,19 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import Papa from "papaparse";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, CheckCircle2, XCircle } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import physics from "../../content/launch/physics.csv?raw";
-import chemistry from "../../content/launch/chemistry.csv?raw";
-import mathematics from "../../content/launch/mathematics.csv?raw";
 type PracticeQuestion = Record<string,string>;
-const subjectData = { Physics: physics, Chemistry: chemistry, Mathematics: mathematics };
+const subjectData = {
+  Physics: () => import("../../content/launch/physics.csv?raw"),
+  Chemistry: () => import("../../content/launch/chemistry.csv?raw"),
+  Mathematics: () => import("../../content/launch/mathematics.csv?raw"),
+};
 type Subject = keyof typeof subjectData;
 const pageSize = 12;
-const bank = Object.fromEntries(Object.entries(subjectData).map(([subject,raw]) => {
-  const parsed = Papa.parse<PracticeQuestion>(raw,{header:true,skipEmptyLines:true});
-  return [subject, parsed.errors.length ? [] : parsed.data];
-})) as Record<Subject,PracticeQuestion[]>;
+const EMPTY: PracticeQuestion[] = [];
 export default function FoundationPracticePage() {
   const [params] = useSearchParams();
   const requestedSubject = params.get("subject");
@@ -26,7 +24,12 @@ export default function FoundationPracticePage() {
   const [page,setPage] = useState(0);
   const [answers,setAnswers] = useState<Record<string,string>>({});
   const [checked,setChecked] = useState<Record<string,boolean>>({});
-  const items = bank[subject];
+  const {data:items=EMPTY,isPending,isError,refetch}=useQuery({queryKey:["foundation-questions",subject],staleTime:Infinity,gcTime:30*60*1000,retry:false,queryFn:async()=>{
+    const [{default:raw},{default:Papa}]=await Promise.all([subjectData[subject](),import("papaparse")]);
+    const parsed=Papa.parse<PracticeQuestion>(raw,{header:true,skipEmptyLines:true});
+    if(parsed.errors.length||parsed.data.length!==380)throw new Error("Question data unavailable");
+    return parsed.data;
+  }});
   const chapters = useMemo(()=>[...new Set(items.map(q=>q.chapter))],[items]);
   const filtered = useMemo(()=>items.filter(q=>(!chapter||q.chapter===chapter)&&(!query||[q.question_text,q.chapter,q.topic].join(" ").toLowerCase().includes(query.toLowerCase()))),[items,chapter,query]);
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
@@ -43,17 +46,19 @@ export default function FoundationPracticePage() {
       <Link to="/question-bank" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={15}/> Question bank</Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">PhyNetix · Foundation practice</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Build your PCM foundations</h1><p className="mt-2 max-w-xl text-sm text-muted-foreground">Original foundation and standard-level practice with worked explanations. Not official previous-year papers.</p></div>
-        <div className="rounded-lg border bg-card px-4 py-3"><div className="text-xl font-semibold tabular-nums">{attempted}/{items.length}</div><div className="text-xs text-muted-foreground">Attempted this session</div></div>
+        <div className="rounded-lg border bg-card px-4 py-3"><div className="text-xl font-semibold tabular-nums">{attempted}/380</div><div className="text-xs text-muted-foreground">Attempted this session</div></div>
       </div>
     </header>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"><div><h2 className="font-semibold">Need a concept refresher?</h2><p className="text-sm text-muted-foreground">45 foundation lessons with worked examples and linked practice.</p></div><Button asChild variant="outline" size="sm"><Link to="/question-bank/foundation/courses">Study courses <ArrowRight size={15} className="ml-2"/></Link></Button></div>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"><div><h2 className="font-semibold">Free foundation mock series</h2><p className="text-sm text-muted-foreground">10 timed PCM papers · 75 questions each · worked solutions.</p></div><Button asChild size="sm"><Link to="/batches/2b963622-8507-e0f5-d70f-9a4648224885">Explore mock tests <ArrowRight size={15} className="ml-2"/></Link></Button></div>
     <div className="space-y-4 rounded-xl border bg-card p-4">
-      <div className="flex flex-wrap gap-2">{(Object.keys(bank) as Subject[]).map(s=><Button key={s} variant={subject===s?"default":"outline"} onClick={()=>{setSubject(s);setChapter("");setQuery("");setPage(0);}}>{s} <span className="ml-2 text-xs opacity-70">{bank[s].length}</span></Button>)}</div>
+      <div className="flex flex-wrap gap-2">{(Object.keys(subjectData) as Subject[]).map(s=><Button key={s} variant={subject===s?"default":"outline"} onClick={()=>{setSubject(s);setChapter("");setQuery("");setPage(0);}}>{s} <span className="ml-2 text-xs opacity-70">380</span></Button>)}</div>
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Chapter<select className="mt-1 block h-10 w-full rounded-md border bg-background px-3" value={chapter} onChange={e=>{setChapter(e.target.value);setPage(0);}}><option value="">All chapters</option>{chapters.map(c=><option key={c}>{c}</option>)}</select></label><label className="text-sm">Search<Input className="mt-1" placeholder="Search questions or topics" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label></div>
       <p className="text-xs text-muted-foreground">{filtered.length} questions · 4 marks correct, −1 incorrect</p>
     </div>
-    {filtered.length===0&&<p className="rounded-xl border p-8 text-center text-muted-foreground">No questions match your filters.</p>}
+    {isPending&&<div role="status" className="space-y-3">{[1,2,3].map(i=><div key={i} className="h-32 rounded-xl border bg-muted/40 animate-pulse"/>)}<p className="text-sm text-muted-foreground">Loading {subject} questions…</p></div>}
+    {isError&&<div className="rounded-xl border p-6 text-sm">Could not load questions. <Button size="sm" variant="outline" onClick={()=>void refetch()}>Retry</Button></div>}
+    {!isPending&&!isError&&filtered.length===0&&<p className="rounded-xl border p-8 text-center text-muted-foreground">No questions match your filters.</p>}
     {filtered.slice(current*pageSize,(current+1)*pageSize).map((q,i)=>{
       const key=id(q),done=Boolean(checked[key]),answer=answers[key]??"",correct=isCorrect(q);
       return <article key={key} className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">

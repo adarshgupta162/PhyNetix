@@ -25,12 +25,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [viewMode, setViewMode] = useState<'admin' | 'student'>('student');
 
   const checkAdminRole = useCallback(async (userId: string): Promise<boolean> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
     const { data, error } = await supabase
       .from('user_roles')
       .select('role')
       .eq('user_id', userId)
       .eq('role', 'admin')
-      .maybeSingle();
+      .abortSignal(controller.signal)
+      .maybeSingle().then(result => { clearTimeout(timer); return result; }, error => { clearTimeout(timer); throw error; });
     
     const adminStatus = !!data && !error;
     setIsAdmin(adminStatus);

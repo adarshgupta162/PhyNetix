@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   LayoutDashboard, BookOpen, FileText, ClipboardList, BarChart3, Settings,
@@ -21,6 +21,7 @@ const navItems = [
   { label: "My Batches", path: "/my-batches", icon: BookOpen },
   { label: "Test Library", path: "/tests", icon: FileText },
   { label: "DPP", path: "/dpps", icon: ClipboardList },
+  { label: "Question Bank", path: "/question-bank", icon: BookOpen },
   { label: "Analytics", path: "/analytics", icon: BarChart3 },
   { label: "Real Exam Calculator", path: "/real-exam-calculator", icon: ClipboardList },
   { label: "Settings", path: "/settings", icon: Settings },
@@ -82,7 +83,8 @@ export default function StudentWorkspaceLayout({ children }: { children: React.R
     if (!error) setNotices((items) => items.map((item) => ({ ...item, is_read: true })));
   };
 
-  if (isLoading || !user) return <div className="min-h-screen bg-[#050A12] grid place-items-center"><div className="h-8 w-8 rounded-full border-2 border-[#233A54] border-t-[#36A9FF] animate-spin" /></div>;
+  if (!isLoading && !user) return <Navigate to="/auth" replace/>;
+  if (isLoading) return <div className="min-h-screen bg-[#050A12] grid place-items-center"><div className="h-8 w-8 rounded-full border-2 border-[#233A54] border-t-[#36A9FF] animate-spin" /></div>;
 
   const Sidebar = ({ mobile = false }: { mobile?: boolean }) => (
     <div className="flex h-full flex-col">

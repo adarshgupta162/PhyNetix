@@ -177,7 +177,7 @@ export function StaffRolesProvider({ children }: { children: ReactNode }) {
     };
 
     loadRoles();
-  }, [user, authLoading, fetchUserRoles]);
+  }, [user?.id, authLoading, fetchUserRoles]);
 
   const setActiveRole = useCallback((role: AppRole) => {
     setActiveRoleState(role);

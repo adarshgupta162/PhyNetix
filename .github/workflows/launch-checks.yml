@@ -33,3 +33,5 @@ jobs:
           npm run content:seed
       - name: Production bundle build
         run: npm run build
+      - name: Public initial JavaScript size budget
+        run: node scripts/check-initial-bundle.mjs

@@ -2,8 +2,7 @@ import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import { StaffRolesProvider } from "@/hooks/useStaffRoles";
 import AdminRoute from "@/components/AdminRoute";
@@ -69,7 +68,7 @@ const InstitutionsManager = lazy(() => import("./pages/admin/InstitutionsManager
 const LiveMonitoring = lazy(() => import("./pages/admin/LiveMonitoring"));
 const DevPortfolio = lazy(() => import("./pages/DevPortfolio"));
 const RegisterInstitutePage = lazy(() => import("./pages/RegisterInstitutePage"));
-import InstituteRoute from "@/components/institute/InstituteRoute";
+const InstituteRoute = lazy(() => import("@/components/institute/InstituteRoute"));
 const InstituteDashboard = lazy(() => import("./pages/institute/InstituteDashboard"));
 const InstituteBatches = lazy(() => import("./pages/institute/InstituteBatches"));
 const InstituteStudents = lazy(() => import("./pages/institute/InstituteStudents"));
@@ -80,16 +79,12 @@ const InstituteSettings = lazy(() => import("./pages/institute/InstituteSettings
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 
-const queryClient = new QueryClient();
-
 const App = () => (
-  <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <StaffRolesProvider>
         <TooltipProvider>
           <Toaster />
           <Sonner />
-          <BrowserRouter>
             <ProfileGuard>
               <Suspense fallback={<div className="min-h-screen bg-[#FAFAF8] px-6 py-8"><div className="mx-auto max-w-6xl space-y-4"><div className="h-6 w-36 animate-pulse rounded bg-[#E9ECE7]" /><div className="h-32 animate-pulse rounded-lg bg-[#F0F1ED]" /><div className="h-56 animate-pulse rounded-lg bg-[#F0F1ED]" /></div></div>}>
               <Routes>
@@ -176,11 +171,9 @@ const App = () => (
               </Routes>
               </Suspense>
             </ProfileGuard>
-          </BrowserRouter>
         </TooltipProvider>
       </StaffRolesProvider>
     </AuthProvider>
-  </QueryClientProvider>
 );
 
 export default App;
