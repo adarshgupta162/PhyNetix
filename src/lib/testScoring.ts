@@ -44,6 +44,15 @@ export const isAnswerEmpty = (answer: unknown) => {
   return unwrapped === undefined || unwrapped === null || String(unwrapped).trim() === "";
 };
 
+const normalizeNumeric = (value: unknown): number => {
+  const raw = unwrapStoredAnswer(value);
+  if (typeof raw !== "string" && typeof raw !== "number") return NaN;
+  const token = String(raw).trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(token)) return NaN;
+  const number = Number(token);
+  return Number.isFinite(number) ? number : NaN;
+};
+
 const normalizeChoiceToken = (value: unknown): string => {
   const unwrapped = unwrapStoredAnswer(value);
 
@@ -52,7 +61,7 @@ const normalizeChoiceToken = (value: unknown): string => {
   const stringValue = String(unwrapped).trim();
   if (/^[A-Za-z]$/.test(stringValue)) return stringValue.toUpperCase();
 
-  const parsedNumber = Number.parseInt(stringValue, 10);
+  const parsedNumber = /^\d+$/.test(stringValue) ? Number(stringValue) : NaN;
   if (!Number.isNaN(parsedNumber) && parsedNumber >= 0 && parsedNumber <= 25) {
     return String.fromCharCode(65 + parsedNumber);
   }
@@ -68,6 +77,10 @@ export const normalizeAnswerCollection = (
 
   if (isAnswerEmpty(unwrapped)) return [];
 
+  if (isIntegerType(sectionType)) {
+    const numeric = normalizeNumeric(unwrapped);
+    return Number.isFinite(numeric) ? [String(numeric)] : [];
+  }
   const rawValues = Array.isArray(unwrapped)
     ? unwrapped
     : isMultipleChoiceType(sectionType) && typeof unwrapped === "string" && unwrapped.includes(",")
@@ -146,8 +159,8 @@ export const evaluateQuestionScore = ({
   }
 
   if (isIntegerType(sectionType)) {
-    const correctNumber = Number.parseFloat(String(unwrapStoredAnswer(correctAnswer)));
-    const userNumber = Number.parseFloat(String(unwrapStoredAnswer(userAnswer)));
+    const correctNumber = normalizeNumeric(correctAnswer);
+    const userNumber = normalizeNumeric(userAnswer);
     const isCorrect =
       !Number.isNaN(correctNumber) &&
       !Number.isNaN(userNumber) &&
@@ -179,7 +192,7 @@ export const evaluateQuestionScore = ({
     let marksObtained = -resolvedNegative;
     let status: EvaluatedQuestionStatus = "incorrect";
 
-    if (wrongCount === 0) {
+    if (totalCorrect > 0 && [...correctSet].every((answer) => /^[A-Z]$/.test(answer)) && wrongCount === 0) {
       if (correctCount === totalCorrect && uniqueUserAnswers.length === totalCorrect) {
         marksObtained = resolvedMarks;
         status = "correct";
@@ -208,7 +221,9 @@ export const evaluateQuestionScore = ({
 
   const correctOption = normalizedCorrectAnswers[0] || normalizeChoiceToken(correctAnswer);
   const userOption = normalizedUserAnswers[0] || normalizeChoiceToken(userAnswer);
-  const isCorrect = Boolean(correctOption) && userOption === correctOption;
+  const isCorrect = normalizedCorrectAnswers.length === 1 &&
+    normalizedUserAnswers.length === 1 &&
+    /^[A-Z]$/.test(correctOption) && userOption === correctOption;
 
   return {
     status: isCorrect ? "correct" : "incorrect",

@@ -1,3 +1,4 @@
+import { readCalibration, predictPercentile, type Calibration } from "@/lib/percentilePrediction";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -105,6 +106,7 @@ export default function AnalysisPage() {
   const [activeTab, setActiveTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [testName, setTestName] = useState("");
+  const [calibration, setCalibration] = useState<Calibration | null>(null);
   const [subjects, setSubjects] = useState<SubjectData[]>([]);
   const [questions, setQuestions] = useState<QuestionData[]>([]);
   const [rankData, setRankData] = useState<RankData | null>(null);
@@ -160,12 +162,14 @@ export default function AnalysisPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { navigate("/auth"); return; }
 
-      const { data: test } = await supabase.from("tests").select("name, duration_minutes").eq("id", testId).single();
+      const { data: test } = await supabase.from("tests").select("name, duration_minutes, instructions_json").eq("id", testId).single();
       if (!test) { navigate("/tests"); return; }
+      setCalibration(readCalibration(test.instructions_json));
 
       const { data: attempt } = await supabase.from("test_attempts").select("*")
-        .eq("test_id", testId).eq("user_id", user.id).single();
-      if (!attempt) { navigate("/tests"); return; }
+        .eq("test_id", testId).eq("user_id", user.id).not("completed_at", "is", null).order("completed_at", {ascending:false}).limit(1).maybeSingle();
+      if (!attempt || !attempt.completed_at) { toast.error("Complete the test before viewing analysis."); navigate("/tests"); return; }
+      if ((attempt.result_available_at && Date.parse(attempt.result_available_at) > Date.now()) || (attempt.awaiting_result && !attempt.result_available_at)) { toast.info("Your result has not been released yet."); navigate("/tests"); return; }
 
       const timePerQuestion: Record<string, number> = (attempt as any).time_per_question || {};
       const hasTimeData = Object.keys(timePerQuestion).length > 0;
@@ -289,19 +293,19 @@ export default function AnalysisPage() {
       const averageScore = allAttempts?.length ? Math.round(allAttempts.reduce((sum, a) => sum + (a.score || 0), 0) / allAttempts.length) : calculatedScore;
 
       const scoreDistribution = calculateScoreDistribution(allAttempts || [], calculatedScore);
-      const subjectRanks = subjectsArr.map(s => ({ name: s.name, rank: attempt.rank || 1, total: totalStudents, percentile: attempt.percentile || 100 }));
+      const subjectRanks: RankData["subjectRanks"] = []; // Subject ranks require actual per-subject cohort data.
 
       setTestName(test.name);
       setSubjects(subjectsArr);
       setQuestions(questionResults);
       setRankData({
-        rank: attempt.rank || 1, totalStudents, percentile: attempt.percentile || 100,
+        rank: attempt.rank ?? 0, totalStudents, percentile: attempt.percentile ?? 0,
         score: calculatedScore, topperScore, averageScore, subjectRanks, scoreDistribution,
       });
       setStats({
         score: calculatedScore, totalMarks, timeUsedSeconds: attempt.time_taken_seconds || 0,
         totalTimeSeconds: test.duration_minutes * 60, accuracy,
-        rank: attempt.rank || 1, totalStudents, percentile: attempt.percentile || 100,
+        rank: attempt.rank ?? 0, totalStudents, percentile: attempt.percentile ?? 0,
         attempted, totalQuestions: totalQ, positiveScore: totalPositiveScore,
         marksLost: totalNegativeScore, hasTimeData,
       });
@@ -423,6 +427,7 @@ export default function AnalysisPage() {
     })),
   [questions, bookmarkedIds]);
 
+  const prediction = calibration ? predictPercentile(stats.score, calibration) : null;
   const timeProgress = stats.totalTimeSeconds > 0 ? (stats.timeUsedSeconds / stats.totalTimeSeconds) * 100 : 0;
 
   if (loading) {
@@ -457,6 +462,11 @@ export default function AnalysisPage() {
                 subjects={subjects.map(s => ({ name: s.name, score: s.score, total: s.total, color: s.color }))}
                 onViewSolutions={handleViewSolutions}
               />
+              {calibration && <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Expected percentile · {calibration.difficulty} paper</p>
+                <div className="mt-2 text-3xl font-semibold tabular-nums">{prediction ? prediction.percentile.toFixed(2) : "Not available"}</div>
+                <p className="mt-2 text-sm text-muted-foreground">{prediction ? (prediction.exact ? "Based on an administrator benchmark." : `Interpolated between ${prediction.lower.score} and ${prediction.upper.score} marks.`) : "Your score is outside the calibrated range."} This is an estimate, not an official exam percentile or your actual platform rank.</p>
+              </section>}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {subjects.map((subject, index) => (
                   <SubjectCard key={subject.name} {...subject} onReviewMistakes={() => handleReviewMistakes(subject.name)} delay={index} />
@@ -482,7 +492,8 @@ export default function AnalysisPage() {
             />
           )}
 
-          {activeTab === "rank" && rankData && (
+          {activeTab === "rank" && (!rankData || rankData.rank <= 0) && <div className="rounded-xl border p-6 text-muted-foreground">Actual cohort ranks are not available yet.</div>}
+          {activeTab === "rank" && rankData && rankData.rank > 0 && (
             <RankCompare
               rank={rankData.rank} totalStudents={rankData.totalStudents}
               percentile={rankData.percentile} score={rankData.score}

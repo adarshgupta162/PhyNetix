@@ -90,8 +90,7 @@ export default function TestCreator() {
         .single();
 
       if (subjError || !subject) {
-        console.error("Failed to create subject:", subjError);
-        continue;
+        throw new Error("Test draft incomplete: could not create subject " + subjectName);
       }
 
       for (const sectionDef of pattern.sectionsPerSubject) {
@@ -108,8 +107,7 @@ export default function TestCreator() {
           .single();
 
         if (secError || !section) {
-          console.error("Failed to create section:", secError);
-          continue;
+          throw new Error("Test draft incomplete: could not create section " + sectionDef.name);
         }
 
         // Create placeholder questions
@@ -132,7 +130,7 @@ export default function TestCreator() {
             .insert(questionsToInsert);
           
           if (qError) {
-            console.error("Failed to create questions:", qError);
+            throw new Error("Test draft incomplete: could not create placeholder questions");
           }
         }
       }

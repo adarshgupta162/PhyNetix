@@ -1,3 +1,4 @@
+import { isEnrollmentActive, isUnlocked } from "../_shared/commerce-validation.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -43,6 +44,7 @@ serve(async (req) => {
       .eq("user_id", user.id)
       .maybeSingle();
 
+    if (existingError) throw new Error("Unable to verify existing attempt");
     // If there's an existing attempt that's not completed, return it for resume
     if (existingAttempt && !existingAttempt.completed_at) {
       console.log(`User ${user.id} resuming test ${test_id}, attempt: ${existingAttempt.id}`);
@@ -67,7 +69,7 @@ serve(async (req) => {
       const remainingSeconds = Math.max(0, totalSeconds - elapsedSeconds);
 
       if (remainingSeconds <= 0) {
-        await fetch(`${Deno.env.get("SUPABASE_URL") ?? ""}/functions/v1/auto-submit-expired`, {
+        const expiryResponse = await fetch(`${Deno.env.get("SUPABASE_URL") ?? ""}/functions/v1/auto-submit-expired`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -77,6 +79,7 @@ serve(async (req) => {
           body: JSON.stringify({ attempt_id: existingAttempt.id, reason: "resume_after_expiry" }),
         });
 
+        if (!expiryResponse.ok) throw new Error("Expired attempt could not be finalized. Please retry.");
         return new Response(
           JSON.stringify({ expired_submitted: true, attempt_id: existingAttempt.id }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -110,7 +113,7 @@ serve(async (req) => {
 
     const { data: test, error: testError } = await supabaseClient
       .from("tests")
-      .select("id, name, duration_minutes, is_published, result_release_delay_minutes")
+      .select("id, name, duration_minutes, is_published, result_release_delay_minutes, scheduled_at")
       .eq("id", test_id)
       .eq("is_published", true)
       .maybeSingle();
@@ -120,35 +123,18 @@ serve(async (req) => {
       throw new Error("Test not found or not published");
     }
 
-    const { data: enrollments } = await supabaseClient
-      .from("batch_enrollments")
-      .select("batch_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true);
-
-    const batchIds = enrollments?.map((enrollment) => enrollment.batch_id) || [];
-    if (batchIds.length > 0) {
-      const { data: batchTests, error: batchTestsError } = await supabaseClient
-        .from("batch_tests")
-        .select("unlock_date")
-        .eq("test_id", test_id)
-        .in("batch_id", batchIds);
-
-      if (batchTestsError) {
-        console.error("Failed to fetch batch test unlock details:", batchTestsError);
-        throw new Error("Failed to validate test release time");
-      }
-
-      if (batchTests && batchTests.length > 0) {
-        const unlockDates = batchTests
-          .map((batchTest) => batchTest.unlock_date)
-          .filter((date): date is string => !!date)
-          .sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
-
-        const unlockAt = unlockDates[0];
-        if (unlockAt && new Date(unlockAt).getTime() > Date.now()) {
-          throw new Error(`Test will be available on ${new Date(unlockAt).toLocaleString()}`);
-        }
+    if (!isUnlocked(test.scheduled_at, Date.now())) throw new Error("This test is not open yet");
+    const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+    const { data: assigned, error: assignedError } = await admin.from("batch_tests").select("batch_id, unlock_date").eq("test_id", test_id);
+    if (assignedError) throw new Error("Failed to verify test eligibility");
+    if (assigned?.length) {
+      const { data: adminRole } = await admin.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+      if (!adminRole) {
+        const { data: enrollments, error: enrollmentError } = await admin.from("batch_enrollments").select("*").eq("user_id", user.id).in("batch_id", assigned.map((item:any) => item.batch_id));
+        if (enrollmentError) throw new Error("Failed to verify enrollment");
+        const now=Date.now();
+        const eligible=assigned.some((item:any) => isUnlocked(item.unlock_date, now) && (enrollments || []).some((row:any) => row.batch_id === item.batch_id && isEnrollmentActive(row, now)));
+        if (!eligible) throw new Error("This test requires an active enrollment and an unlocked batch.");
       }
     }
 
@@ -164,14 +150,14 @@ serve(async (req) => {
       .maybeSingle();
 
     if (overrideError) {
-      console.warn("Failed to load test overrides", overrideError);
+      throw new Error("Failed to verify test overrides");
     } else if (override) {
       overrideExtraTime = override.extra_time_minutes ?? 0;
       overrideSubmitDisabled = override.submit_disabled ?? false;
       overrideResultDelay = override.result_release_delay_minutes ?? overrideResultDelay;
     }
 
-    const { data: attempt, error: attemptError } = await supabaseClient
+    const { data: attempt, error: attemptError } = await admin
       .from("test_attempts")
       .insert({
         test_id: test_id,

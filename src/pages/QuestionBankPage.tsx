@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -59,6 +60,8 @@ interface Question {
   difficulty: "easy" | "medium" | "hard";
   marks: { positive: number; negative: number };
   pdf_page: number | null;
+  question_text: string | null;
+  options_text?: unknown;
 }
 
 interface Bookmark {
@@ -191,11 +194,12 @@ export default function QuestionBankPage() {
     }
 
     if (bookmarks.has(questionId)) {
-      await supabase
+      const { error } = await supabase
         .from("qb_bookmarks")
         .delete()
         .eq("user_id", user.id)
         .eq("question_id", questionId);
+      if (error) { toast.error("Could not remove bookmark"); return; }
       setBookmarks((prev) => {
         const newSet = new Set(prev);
         newSet.delete(questionId);
@@ -203,10 +207,11 @@ export default function QuestionBankPage() {
       });
       toast.success("Bookmark removed");
     } else {
-      await supabase.from("qb_bookmarks").insert({
+      const { error } = await supabase.from("qb_bookmarks").insert({
         user_id: user.id,
         question_id: questionId,
       });
+      if (error) { toast.error("Could not save bookmark"); return; }
       setBookmarks((prev) => new Set(prev).add(questionId));
       toast.success("Question bookmarked");
     }
@@ -227,7 +232,7 @@ export default function QuestionBankPage() {
     if (attemptDialog.type === "mcq_single") {
       correct = userAnswer === questionCorrect;
     } else if (attemptDialog.type === "mcq_multi") {
-      const userArr = Array.isArray(userAnswer) ? userAnswer.sort() : [];
+      const userArr = Array.isArray(userAnswer) ? [...userAnswer].sort() : [];
       const correctArr = Array.isArray(questionCorrect)
         ? [...questionCorrect].sort()
         : [];
@@ -235,19 +240,16 @@ export default function QuestionBankPage() {
         userArr.length === correctArr.length &&
         userArr.every((v, i) => v === correctArr[i]);
     } else {
-      correct =
-        parseFloat(userAnswer as string) === parseFloat(String(questionCorrect));
+      const raw = String(userAnswer).trim();
+      correct = raw !== "" && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw) && Number.isFinite(Number(raw)) && Number(raw) === Number(questionCorrect);
     }
-
-    setIsCorrect(correct);
-    setShowResult(true);
 
     // Save attempt
     const marksObtained = correct
       ? attemptDialog.marks.positive
       : -attemptDialog.marks.negative;
 
-    await supabase.from("qb_attempts").insert({
+    const { error } = await supabase.from("qb_attempts").insert({
       user_id: user.id,
       question_id: attemptDialog.id,
       answer: userAnswer,
@@ -255,6 +257,9 @@ export default function QuestionBankPage() {
       marks_obtained: marksObtained,
     });
 
+    if (error) { toast.error("Attempt could not be saved. Please retry."); return; }
+    setIsCorrect(correct);
+    setShowResult(true);
     setAttempts((prev) => new Map(prev).set(attemptDialog.id, correct));
   };
 
@@ -266,6 +271,7 @@ export default function QuestionBankPage() {
   if (loading) {
     return (
       <DashboardLayout>
+      <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-8"><Link to="/question-bank/foundation" className="flex items-center justify-between gap-4 rounded-xl border bg-card p-4 hover:bg-muted/50"><div><h2 className="font-semibold">PCM Foundation Practice</h2><p className="text-sm text-muted-foreground">1,140 original questions and 45 concept lessons</p></div><ChevronRight className="shrink-0" size={20}/></Link></div>
         <div className="min-h-screen flex items-center justify-center">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary" />
         </div>
@@ -465,6 +471,7 @@ export default function QuestionBankPage() {
 
           {!showResult ? (
             <div className="space-y-4">
+              {attemptDialog?.question_text && <p className="text-sm leading-relaxed">{attemptDialog.question_text}</p>}
               <p className="text-muted-foreground">
                 Select your answer for this{" "}
                 {attemptDialog?.type.replace("_", " ")} question.
@@ -479,7 +486,7 @@ export default function QuestionBankPage() {
                       className="h-12 text-lg"
                       onClick={() => setUserAnswer(opt)}
                     >
-                      {opt}
+                      {opt}{Array.isArray(attemptDialog?.options_text) && typeof attemptDialog.options_text["ABCD".indexOf(opt)] === "string" ? " · " + attemptDialog.options_text["ABCD".indexOf(opt)] : ""}
                     </Button>
                   ))}
                 </div>
@@ -505,7 +512,7 @@ export default function QuestionBankPage() {
                           );
                         }}
                       >
-                        {opt}
+                        {opt}{Array.isArray(attemptDialog?.options_text) && typeof attemptDialog.options_text["ABCD".indexOf(opt)] === "string" ? " · " + attemptDialog.options_text["ABCD".indexOf(opt)] : ""}
                       </Button>
                     );
                   })}

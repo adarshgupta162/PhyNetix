@@ -1,3 +1,5 @@
+import { parseCalibration, readCalibration, type Difficulty, type Calibration } from "@/lib/percentilePrediction";
+import { toast } from "sonner";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CalendarClock, Copy, Eye, EyeOff, Save, Settings2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -51,6 +53,7 @@ interface InstructionsConfig {
   maxAttempts: number;
   gracePeriodMinutes: number;
   lowTimeWarningMinutes: number;
+  percentilePrediction?: Calibration;
 }
 
 const defaultInstructions: InstructionsConfig = {
@@ -87,6 +90,8 @@ const fromLocalDateTimeInputValue = (localValue: string) => {
 const normalizeInstructions = (value: any): InstructionsConfig => {
   if (!value || typeof value !== "object") return defaultInstructions;
   return {
+    ...value,
+    percentilePrediction: readCalibration(value) ?? undefined,
     customInstructions: typeof value.customInstructions === "string" ? value.customInstructions : "",
     examChecklist: typeof value.examChecklist === "string" ? value.examChecklist : "",
     submissionNotes: typeof value.submissionNotes === "string" ? value.submissionNotes : "",
@@ -115,10 +120,16 @@ export function AdvancedTestSettingsPage({
 }: AdvancedSettingsPageProps) {
   const [localTest, setLocalTest] = useState(test);
   const [localInstructions, setLocalInstructions] = useState<InstructionsConfig>(normalizeInstructions(test.instructions_json));
+  const existingCalibration = readCalibration(test.instructions_json);
+  const [predictionDifficulty, setPredictionDifficulty] = useState<Difficulty>(existingCalibration?.difficulty ?? "medium");
+  const [predictionText, setPredictionText] = useState(existingCalibration?.anchors.map(a => a.score + ", " + a.percentile).join("\n") ?? "");
   const [scheduledAtLocal, setScheduledAtLocal] = useState(toLocalDateTimeInputValue(test.scheduled_at));
 
   useEffect(() => {
     setLocalTest(test);
+    const calibration = readCalibration(test.instructions_json);
+    setPredictionDifficulty(calibration?.difficulty ?? "medium");
+    setPredictionText(calibration?.anchors.map(a => a.score + ", " + a.percentile).join("\n") ?? "");
     setLocalInstructions(normalizeInstructions(test.instructions_json));
     setScheduledAtLocal(toLocalDateTimeInputValue(test.scheduled_at));
   }, [test]);
@@ -134,10 +145,13 @@ export function AdvancedTestSettingsPage({
       scheduled_at: test.scheduled_at || null,
       instructions_json: normalizeInstructions(test.instructions_json)
     };
-    return JSON.stringify(currentSettings) !== JSON.stringify(originalSettings);
-  }, [localInstructions, localTest, scheduledAtLocal, test]);
+    return JSON.stringify(currentSettings) !== JSON.stringify(originalSettings) || predictionDifficulty !== (existingCalibration?.difficulty ?? "medium") || predictionText !== (existingCalibration?.anchors.map(a => a.score + ", " + a.percentile).join("\n") ?? "");
+  }, [localInstructions, localTest, scheduledAtLocal, test, predictionDifficulty, predictionText]);
 
   const handleSave = async () => {
+    let calibration: Calibration | undefined;
+    try { if (predictionText.trim()) calibration = parseCalibration(predictionDifficulty, predictionText); }
+    catch (err) { toast.error(err instanceof Error ? err.message : "Invalid percentile calibration"); return; }
     await onUpdate({
       name: localTest.name,
       description: localTest.description,
@@ -146,7 +160,7 @@ export function AdvancedTestSettingsPage({
       show_solutions: localTest.show_solutions,
       solution_reopen_mode: localTest.solution_reopen_mode,
       scheduled_at: fromLocalDateTimeInputValue(scheduledAtLocal),
-      instructions_json: localInstructions,
+      instructions_json: { ...localInstructions, percentilePrediction: calibration },
       result_release_delay_minutes: localTest.result_release_delay_minutes,
       syllabus: localTest.syllabus ?? null,
       syllabus_subtitle: localTest.syllabus_subtitle ?? null,
@@ -429,6 +443,18 @@ export function AdvancedTestSettingsPage({
         </CardContent>
       </Card>
 
+      <section className="rounded-xl border border-border bg-card p-5 space-y-4">
+         <div><h2 className="font-semibold text-lg">Expected percentile calibration</h2><p className="text-sm text-muted-foreground">Set benchmarks for this paper’s difficulty. Estimates interpolate between marks; actual platform rank remains separate.</p></div>
+         <label className="block text-sm font-medium">Paper difficulty
+           <select className="mt-1 w-full rounded-md border bg-background p-2" value={predictionDifficulty} onChange={e => setPredictionDifficulty(e.target.value as Difficulty)}>
+             <option value="easy">Easy</option><option value="medium">Moderate</option><option value="hard">Hard</option>
+           </select>
+         </label>
+         <label className="block text-sm font-medium">Marks, percentile (one pair per line)
+           <textarea className="mt-1 w-full min-h-32 rounded-md border bg-background p-3 font-mono text-sm" value={predictionText} onChange={e => setPredictionText(e.target.value)} placeholder={"100, 90\n150, 97\n180, 99\n220, 99.8"} />
+         </label>
+         <p className="text-xs text-muted-foreground">Use verified difficulty-specific benchmarks. Blank disables predictions. Outside the calibrated range, no estimate is shown.</p>
+       </section>
       <ProctoringSettingsCard testId={test.id} />
 
       <TestUserOverridesCard testId={test.id} />

@@ -72,7 +72,7 @@ serve(async (req) => {
       throw new Error("Unauthorized");
     }
 
-    const { attempt_id, answers, time_taken_seconds, force_submit } = await req.json();
+    const { attempt_id, answers: providedAnswers } = await req.json();
     if (!attempt_id) {
       throw new Error("attempt_id is required");
     }
@@ -81,7 +81,7 @@ serve(async (req) => {
 
     const { data: attempt, error: attemptError } = await supabaseClient
       .from("test_attempts")
-      .select("id, test_id, user_id, completed_at, submit_disabled, started_at, result_release_delay_minutes")
+      .select("id, test_id, user_id, completed_at, submit_disabled, started_at, extra_time_minutes, answers, result_release_delay_minutes")
       .eq("id", attempt_id)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -96,15 +96,18 @@ serve(async (req) => {
       throw new Error("Test already submitted");
     }
 
-    if (attempt.submit_disabled && !force_submit) {
-      throw new Error("Submission is disabled for this attempt. Please contact the administrator.");
-    }
-
-    const { data: test } = await supabaseAdmin
-      .from("tests")
-      .select("test_type, exam_type")
-      .eq("id", attempt.test_id)
-      .single();
+    const { data: test, error: testError } = await supabaseAdmin
+      .from("tests").select("test_type, exam_type, duration_minutes").eq("id", attempt.test_id).single();
+    if (testError || !test) throw new Error("Test not found");
+    const started = Date.parse(attempt.started_at);
+    const allowed = (test.duration_minutes + (attempt.extra_time_minutes ?? 0)) * 60;
+    if (!Number.isFinite(started) || !Number.isFinite(allowed) || allowed <= 0) throw new Error("Invalid attempt timing");
+    const elapsed = Math.max(0, Math.floor((Date.now() - started) / 1000));
+    if (attempt.submit_disabled && elapsed < allowed) throw new Error("Submission is disabled for this attempt.");
+    const candidate = elapsed > allowed + 5 ? attempt.answers : providedAnswers;
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate) || JSON.stringify(candidate).length > 250000) throw new Error("Invalid answers");
+    const answers = candidate;
+    const time_taken_seconds = Math.min(allowed, elapsed);
 
     let score = 0;
     let totalMarks = 0;
@@ -310,15 +313,17 @@ serve(async (req) => {
       await gradeRegular();
     }
 
-    const { data: allAttempts } = await supabaseAdmin
+    if (totalMarks <= 0) throw new Error("No gradeable questions");
+    const { data: allAttempts, error: cohortError } = await supabaseAdmin
       .from("test_attempts")
       .select("id, score")
       .eq("test_id", attempt.test_id)
       .not("completed_at", "is", null)
       .order("score", { ascending: false });
 
+    if (cohortError) throw new Error("Failed to verify ranking cohort");
     let rank = 1;
-    let percentile = 100;
+    let percentile = 0;
 
     if (allAttempts && allAttempts.length > 0) {
       const scoresWithCurrent = [...allAttempts.map((a) => a.score ?? 0), score].sort((a, b) => b - a);
@@ -333,7 +338,7 @@ serve(async (req) => {
       ? new Date(new Date(attempt.started_at).getTime() + delayMinutes * 60 * 1000).toISOString()
       : null;
 
-    const { error: updateError } = await supabaseClient
+    const { data: saved, error: updateError } = await supabaseAdmin
       .from("test_attempts")
       .update({
         answers,
@@ -346,9 +351,9 @@ serve(async (req) => {
         rank,
         percentile,
       })
-      .eq("id", attempt_id);
+      .eq("id", attempt_id).eq("user_id", user.id).is("completed_at", null).select("id").maybeSingle();
 
-    if (updateError) {
+    if (updateError || !saved) {
       console.error("[submit-test] Failed to update attempt:", updateError);
       throw new Error("Failed to save results");
     }
@@ -358,8 +363,9 @@ serve(async (req) => {
         .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
       for (let i = 0; i < updatedAttempts.length; i++) {
-        const newRank = i + 1;
-        const newPercentile = Math.round(((updatedAttempts.length - newRank) / updatedAttempts.length) * 100 * 10) / 10;
+        const value = updatedAttempts[i].score ?? 0;
+        const newRank = updatedAttempts.findIndex(a => (a.score ?? 0) === value) + 1;
+        const newPercentile = Math.round(updatedAttempts.filter(a => (a.score ?? 0) < value).length / updatedAttempts.length * 1000) / 10;
 
         await supabaseAdmin
           .from("test_attempts")
@@ -369,6 +375,7 @@ serve(async (req) => {
     }
 
     console.log(`[submit-test] Completed attempt=${attempt_id} score=${score}/${totalMarks} rank=${rank} percentile=${percentile}`);
+    if (resultAvailableAt && Date.parse(resultAvailableAt) > Date.now()) return new Response(JSON.stringify({ submitted: true, result_available_at: resultAvailableAt }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     return new Response(
       JSON.stringify({
