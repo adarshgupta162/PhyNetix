@@ -1,3 +1,4 @@
+import { isEnrollmentActive } from "../_shared/commerce-validation.ts"
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -65,27 +66,28 @@ Deno.serve(async (req) => {
       .select('id, name, price, is_active')
       .eq('id', input.batch_id)
       .single()
-    if (batchErr || !batch) {
+    if (batchErr || !batch || batch.is_active !== true) {
       return new Response(JSON.stringify({ error: 'Batch not found' }), {
         status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
     // Already enrolled?
-    const { data: existing } = await admin
+    const { data: existing, error: enrollmentErr } = await admin
       .from('batch_enrollments')
-      .select('id')
+      .select('*')
       .eq('user_id', user.id)
       .eq('batch_id', batch.id)
-      .eq('status', 'active')
       .maybeSingle()
-    if (existing) {
+    if (enrollmentErr) throw new Error('Unable to verify current enrollment')
+    if (isEnrollmentActive(existing, Date.now())) {
       return new Response(JSON.stringify({ error: 'Already enrolled in this batch' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
-    const basePrice = Number(batch.price || 0)
+    const basePrice = Number(batch.price)
+    if (!Number.isFinite(basePrice) || basePrice < 0) throw new Error('Invalid batch price')
     let discount = 0
     let coupon: any = null
 

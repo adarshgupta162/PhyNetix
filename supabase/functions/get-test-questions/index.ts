@@ -49,20 +49,23 @@ serve(async (req) => {
     const isAdmin = !!roleData;
 
     // Check if user has completed this test
-    const { data: attemptData } = await supabaseAdmin
+    const { data: attemptData, error: attemptError } = await supabaseAdmin
       .from("test_attempts")
-      .select("completed_at")
+      .select("completed_at, result_available_at, awaiting_result")
       .eq("test_id", test_id)
       .eq("user_id", user.id)
-      .not("completed_at", "is", null)
+      .order("started_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (attemptError) throw new Error("Failed to verify test attempt");
     const hasCompleted = !!attemptData?.completed_at;
+    const releaseTime = attemptData?.result_available_at ? Date.parse(attemptData.result_available_at) : null;
+    const released = hasCompleted && (releaseTime !== null ? Number.isFinite(releaseTime) && releaseTime <= Date.now() : !attemptData?.awaiting_result);
 
     // Check if test has show_solutions enabled
     const { data: testData, error: testError } = await supabaseAdmin
       .from("tests")
-      .select("test_type, exam_type, show_solutions")
+      .select("test_type, exam_type, show_solutions, is_published")
       .eq("id", test_id)
       .single();
 
@@ -72,7 +75,10 @@ serve(async (req) => {
     }
 
     const testType = testData?.test_type;
-    const showAnswers = isAdmin || (hasCompleted && testData?.show_solutions !== false);
+    if (!isAdmin && (!attemptData || testData?.is_published !== true)) {
+      return new Response(JSON.stringify({ error: "Start an authorized test attempt first" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const showAnswers = isAdmin || (released && testData?.show_solutions !== false);
 
     let questions = [];
 

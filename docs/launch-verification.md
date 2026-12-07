@@ -17,3 +17,7 @@
 7. Check accessibility, error logs, performance, payment refunds, privacy terms, and product claims. Publish after all gates pass, with rollback available.
 
 Production should not be promoted solely because a Vercel bundle built successfully.
+
+## Additional release gates
+
+The static audit found inconsistent historical commerce table definitions and permissive payment policies. The branch contains server-side payment/order and enrollment/attempt guards plus unit tests and a rollback-only SQL policy review. Verify actual live columns and policies, enrollment expiry, staff permissions, captured-payment reconciliation, coupon concurrency, webhook idempotency, direct test purchases if supported, and the correct-answer/attempt RLS model before deploying any edge functions. These are draft changes, not a verified live security fix. The npm audit still reports dependencies requiring major upgrades or replacement; assess those before launch.
