@@ -1,3 +1,4 @@
+import { useAuth } from "@/hooks/useAuth";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ const pageSize = 12;
 const EMPTY: PracticeQuestion[] = [];
 export default function FoundationPracticePage() {
   const [params] = useSearchParams();
+  const {user}=useAuth();
   const requestedSubject = params.get("subject");
   const initialSubject: Subject = requestedSubject && Object.prototype.hasOwnProperty.call(subjectData,requestedSubject) ? requestedSubject as Subject : "Physics";
   const [subject,setSubject] = useState<Subject>(initialSubject);
@@ -24,6 +26,7 @@ export default function FoundationPracticePage() {
   const [page,setPage] = useState(0);
   const [answers,setAnswers] = useState<Record<string,string>>({});
   const [checked,setChecked] = useState<Record<string,boolean>>({});
+  const [statusFilter,setStatusFilter]=useState("all");
   const {data:items=EMPTY,isPending,isError,refetch}=useQuery({queryKey:["foundation-questions",subject],staleTime:Infinity,gcTime:30*60*1000,retry:false,queryFn:async()=>{
     const [{default:raw},{default:Papa}]=await Promise.all([subjectData[subject](),import("papaparse")]);
     const parsed=Papa.parse<PracticeQuestion>(raw,{header:true,skipEmptyLines:true});
@@ -31,7 +34,7 @@ export default function FoundationPracticePage() {
     return parsed.data;
   }});
   const chapters = useMemo(()=>[...new Set(items.map(q=>q.chapter))],[items]);
-  const filtered = useMemo(()=>items.filter(q=>(!chapter||q.chapter===chapter)&&(!query||[q.question_text,q.chapter,q.topic].join(" ").toLowerCase().includes(query.toLowerCase()))),[items,chapter,query]);
+  const filtered = useMemo(()=>items.filter(q=>(!chapter||q.chapter===chapter)&&(!query||[q.question_text,q.chapter,q.topic].join(" ").toLowerCase().includes(query.trim().toLowerCase()))&&(statusFilter==="all"||(statusFilter==="attempted")===!!checked[q.tags.split(";").slice(-1)[0]])),[items,chapter,query,statusFilter,checked]);
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const current=Math.min(page,pages-1);
   const id=(q:PracticeQuestion)=>q.tags.split(";").slice(-1)[0]||q.question_text;
@@ -54,6 +57,7 @@ export default function FoundationPracticePage() {
     <div className="space-y-4 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap gap-2">{(Object.keys(subjectData) as Subject[]).map(s=><Button key={s} variant={subject===s?"default":"outline"} onClick={()=>{setSubject(s);setChapter("");setQuery("");setPage(0);}}>{s} <span className="ml-2 text-xs opacity-70">380</span></Button>)}</div>
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Chapter<select className="mt-1 block h-10 w-full rounded-md border bg-background px-3" value={chapter} onChange={e=>{setChapter(e.target.value);setPage(0);}}><option value="">All chapters</option>{chapters.map(c=><option key={c}>{c}</option>)}</select></label><label className="text-sm">Search<Input className="mt-1" placeholder="Search questions or topics" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label></div>
+      <label className="text-sm">Progress filter<select className="ml-2 rounded-md border bg-background p-2" value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(0);}}><option value="all">All</option><option value="attempted">Attempted</option><option value="unattempted">Unattempted</option></select></label>
       <p className="text-xs text-muted-foreground">{filtered.length} questions · 4 marks correct, −1 incorrect</p>
     </div>
     {isPending&&<div role="status" className="space-y-3">{[1,2,3].map(i=><div key={i} className="h-32 rounded-xl border bg-muted/40 animate-pulse"/>)}<p className="text-sm text-muted-foreground">Loading {subject} questions…</p></div>}

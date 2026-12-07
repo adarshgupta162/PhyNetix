@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useBatch } from "@/hooks/useBatches";
 import { useAuth } from "@/hooks/useAuth";
@@ -35,6 +35,8 @@ export default function CheckoutPage() {
   const [applying, setApplying] = useState(false);
   const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const enrollmentLock=useRef(false);
+  const [verificationPending,setVerificationPending]=useState(false);
   const [studentDetails, setStudentDetails] = useState({
     full_name: "", phone: "", academic_status: "", country: "", state: "", city: "",
   });
@@ -66,10 +68,11 @@ export default function CheckoutPage() {
   const basePrice = batch?.price ?? 0;
   const discount = coupon?.computed_discount ?? 0;
   const finalPrice = Math.max(0, basePrice - discount);
-  const canEnroll = true;
+  const canEnroll = !verificationPending && !!batch?.is_active;
 
   const handleApplyCoupon = async () => {
     if (!couponCode.trim() || !batchId) return;
+    if(applying||submitting)return;
     setApplying(true);
     setCoupon(null);
     try {
@@ -96,6 +99,7 @@ export default function CheckoutPage() {
       let computed = c.discount_type === "percentage"
         ? Math.round((basePrice * Number(c.discount_value)) / 100)
         : Number(c.discount_value);
+      if(!Number.isFinite(computed)||computed<0)throw Error("Invalid coupon discount");
       computed = Math.min(computed, basePrice);
       setCoupon({ id: c.id, code: c.code, discount_type: c.discount_type, discount_value: Number(c.discount_value), computed_discount: computed });
       toast.success("Coupon applied");
@@ -111,25 +115,29 @@ export default function CheckoutPage() {
       if ((window as any).Razorpay) return resolve(true);
       const s = document.createElement("script");
       s.src = "https://checkout.razorpay.com/v1/checkout.js";
-      s.onload = () => resolve(true);
-      s.onerror = () => resolve(false);
+      const timer=setTimeout(()=>{s.remove();resolve(false);},12000);
+      s.onload = () => {clearTimeout(timer);resolve(!!(window as any).Razorpay);};
+      s.onerror = () => {clearTimeout(timer);s.remove();resolve(false);};
       document.body.appendChild(s);
     });
 
   const done = () => {
     queryClient.invalidateQueries({ queryKey: ["enrollments"] });
     queryClient.invalidateQueries({ queryKey: ["payment-history"] });
+    queryClient.invalidateQueries({queryKey:["enrollment"]});
+    queryClient.invalidateQueries({queryKey:["enrolled-batch-ids"]});
     toast.success("Enrolled successfully!");
     navigate("/my-batches");
   };
 
   const handleEnroll = async () => {
+    if(enrollmentLock.current||verificationPending)return;
     if (!user || !batchId || !batch) { toast.error("Please log in"); return; }
     if (!studentDetails.full_name.trim() || !studentDetails.phone.trim() || !user.email) {
       toast.error("Add your name and phone number to continue.");
       return;
     }
-    setSubmitting(true);
+    enrollmentLock.current=true;setSubmitting(true);
     try {
       const { error: profileError } = await supabase.from("profiles").upsert({
         id: user.id,
@@ -151,7 +159,7 @@ export default function CheckoutPage() {
         throw new Error(msg);
       }
       if (data?.error) throw new Error(data.error);
-      if (data.free) { done(); setSubmitting(false); return; }
+      if (data.free) { done(); enrollmentLock.current=false;setSubmitting(false); return; }
 
       if (!(await loadRazorpay())) throw new Error("Could not load payment window");
       const rzp = new (window as any).Razorpay({
@@ -166,17 +174,17 @@ export default function CheckoutPage() {
           const { data: v, error: vErr } = await supabase.functions.invoke("razorpay-verify-payment", {
             body: { ...resp, payment_id: data.payment_id },
           });
-          setSubmitting(false);
-          if (vErr || !v?.success) { toast.error("Payment verification failed"); return; }
+          setSubmitting(false);enrollmentLock.current=false;
+          if (vErr || !v?.success) { setVerificationPending(true);toast.error("Payment not yet confirmed. Do not pay again; check Payment History or contact support."); return; }
           done();
         },
-        modal: { ondismiss: () => { setSubmitting(false); toast.info("Payment cancelled"); } },
+        modal: { ondismiss: () => { enrollmentLock.current=false;setSubmitting(false); toast.info("Payment cancelled"); } },
       });
       rzp.on("payment.failed", (r: any) => toast.error(r?.error?.description || "Payment failed"));
       rzp.open();
     } catch (e: any) {
       toast.error(e?.message || "Enrollment failed");
-      setSubmitting(false);
+      enrollmentLock.current=false;setSubmitting(false);
     }
   };
 

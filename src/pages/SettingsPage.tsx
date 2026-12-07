@@ -29,10 +29,10 @@ export default function SettingsPage() {
 
   const updatePreference = (key: keyof Preferences, value: boolean) => {
     const next = { ...preferences, [key]: value };
-    setPreferences(next);
     if (!user) return;
     try {
       window.localStorage.setItem(`phynetix:preferences:${user.id}`, JSON.stringify(next));
+      setPreferences(next);
       toast.success("Preference saved on this device");
     } catch {
       toast.error("Could not save this preference.");
@@ -79,7 +79,7 @@ export default function SettingsPage() {
         <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111819]">
           <div className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-4">
             <Bell size={18} className="text-[#A4C9C0]" />
-            <div><h2 className="text-sm font-semibold text-slate-100">Notifications</h2><p className="mt-0.5 text-xs text-slate-500">Choose which reminders you want to keep enabled.</p></div>
+            <div><h2 className="text-sm font-semibold text-slate-100">Notifications</h2><p className="mt-0.5 text-xs text-slate-500">Local preference preview — email delivery is not connected.</p></div>
           </div>
           <div className="divide-y divide-white/[0.06]">
             {([

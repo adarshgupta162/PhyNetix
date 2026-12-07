@@ -14,6 +14,7 @@ export function useBatches() {
         .from('batches')
         .select('*')
         .eq('is_active', true)
+        .eq('is_published', true)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -64,6 +65,7 @@ export function useFeaturedBatches() {
         .from('batches')
         .select('*')
         .eq('is_active', true)
+        .eq('is_published', true)
         .eq('is_featured', true)
         .order('created_at', { ascending: false })
         .limit(6);

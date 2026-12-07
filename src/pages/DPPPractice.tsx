@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
+import { hasPracticeAnswer,practiceCorrect } from "@/lib/productIntegrity";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -55,6 +56,9 @@ export default function DPPPractice() {
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [showSolution, setShowSolution] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
+  const submissionLock=useRef(false);
+  const answersRef=useRef(answers);
+  const [loadError,setLoadError]=useState(false);
   const [score, setScore] = useState({ correct: 0, wrong: 0, unattempted: 0, total: 0, marks: 0, maxMarks: 0 });
   const [loading, setLoading] = useState(true);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
@@ -64,35 +68,27 @@ export default function DPPPractice() {
     if (dppId) fetchData();
   }, [dppId]);
 
-  // Timer
-  useEffect(() => {
-    if (!dpp?.is_timed || !dpp.duration_minutes || submitted) return;
-    setTimeLeft(dpp.duration_minutes * 60);
-    const interval = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev === null || prev <= 1) {
-          clearInterval(interval);
-          handleSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [dpp, submitted]);
-
+  useEffect(()=>{
+    if(!dpp?.is_timed||!dpp.duration_minutes||submitted||loading)return;
+    const end=Date.now()+dpp.duration_minutes*60000;
+    const tick=()=>{const remaining=Math.max(0,Math.ceil((end-Date.now())/1000));setTimeLeft(remaining);if(remaining===0)void handleSubmit();};
+    tick();const timer=setInterval(tick,500);return ()=>clearInterval(timer);
+  },[dpp,submitted,loading]);
   const fetchData = async () => {
-    const [dppRes, qRes] = await Promise.all([
-      supabase.from('dpps').select('id, title, subject, chapter, is_timed, duration_minutes').eq('id', dppId!).single(),
+    setLoading(true);setLoadError(false);
+    try{const [dppRes, qRes] = await Promise.all([
+      supabase.from('dpps').select('id, title, subject, chapter, is_timed, duration_minutes').eq('id', dppId!).eq('is_published',true).single(),
       supabase.from('dpp_questions').select('*').eq('dpp_id', dppId!).order('order_index'),
     ]);
+    if(dppRes.error||qRes.error)throw dppRes.error||qRes.error;
     if (dppRes.data) setDpp(dppRes.data);
     if (qRes.data) setQuestions(qRes.data as DPPQuestion[]);
-    setLoading(false);
+    }catch{setLoadError(true);}finally{setLoading(false);}
   };
 
   const setAnswer = (qId: string, value: any) => {
-    setAnswers(prev => ({ ...prev, [qId]: value }));
+    if(submissionLock.current)return;
+    answersRef.current={...answersRef.current,[qId]:value};setAnswers(answersRef.current);
   };
 
   const toggleSolution = (qId: string) => {
@@ -100,27 +96,20 @@ export default function DPPPractice() {
   };
 
   const handleSubmit = async () => {
-    if (submitted) return;
+    if (submissionLock.current||!questions.length) return;
+    submissionLock.current=true;
+    const answers=answersRef.current;
     let correct = 0, wrong = 0, unattempted = 0, marks = 0, maxMarks = 0;
 
     questions.forEach(q => {
       maxMarks += q.marks;
       const ans = answers[q.id];
-      if (!ans && ans !== 0) {
+      if (!hasPracticeAnswer(ans)) {
         unattempted++;
         return;
       }
 
-      let isCorrect = false;
-      if (q.question_type === 'single_choice') {
-        isCorrect = ans === q.correct_answer;
-      } else if (q.question_type === 'multi_choice') {
-        const correctArr = Array.isArray(q.correct_answer) ? q.correct_answer.sort() : [];
-        const ansArr = Array.isArray(ans) ? ans.sort() : [];
-        isCorrect = JSON.stringify(correctArr) === JSON.stringify(ansArr);
-      } else if (q.question_type === 'integer') {
-        isCorrect = parseInt(ans) === parseInt(q.correct_answer);
-      }
+      const isCorrect=practiceCorrect(q.question_type,q.correct_answer,ans);
 
       if (isCorrect) {
         correct++;
@@ -136,7 +125,7 @@ export default function DPPPractice() {
 
     // Save attempt
     if (user) {
-      await supabase.from('dpp_attempts').insert({
+      const {error}=await supabase.from('dpp_attempts').insert({
         user_id: user.id,
         dpp_id: dppId!,
         answers: answers as any,
@@ -145,6 +134,7 @@ export default function DPPPractice() {
         completed_at: new Date().toISOString(),
         time_taken_seconds: Math.floor((Date.now() - startTime) / 1000),
       });
+      if(error)toast({title:"Practice result not saved",description:"Your result is shown locally; the server did not save it.",variant:"destructive"});
     }
   };
 
@@ -158,6 +148,7 @@ export default function DPPPractice() {
     );
   }
 
+  if(loadError)return <main className="min-h-screen grid place-items-center"><div role="alert">Unable to load practice. <Button onClick={()=>void fetchData()}>Retry</Button></div></main>;
   if (!dpp || questions.length === 0) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -170,19 +161,12 @@ export default function DPPPractice() {
   }
 
   const q = questions[currentQ];
-  const isAnswered = (qId: string) => answers[qId] !== undefined;
+  const isAnswered = (qId: string) => hasPracticeAnswer(answers[qId]);
 
   const getAnswerStatus = (q: DPPQuestion) => {
     const ans = answers[q.id];
-    if (!ans && ans !== 0) return 'unattempted';
-    if (q.question_type === 'single_choice') return ans === q.correct_answer ? 'correct' : 'wrong';
-    if (q.question_type === 'integer') return parseInt(ans) === parseInt(q.correct_answer) ? 'correct' : 'wrong';
-    if (q.question_type === 'multi_choice') {
-      const ca = Array.isArray(q.correct_answer) ? q.correct_answer.sort() : [];
-      const a = Array.isArray(ans) ? ans.sort() : [];
-      return JSON.stringify(ca) === JSON.stringify(a) ? 'correct' : 'wrong';
-    }
-    return 'unattempted';
+    if(!hasPracticeAnswer(ans))return "unattempted";
+    return practiceCorrect(q.question_type,q.correct_answer,ans)?"correct":"wrong";
   };
 
   return (
@@ -367,7 +351,7 @@ export default function DPPPractice() {
               </div>
 
               {/* Solution (show after submit or on demand) */}
-              {(submitted || showSolution[q.id]) && (q.solution_text || q.solution_image_url || q.solution_image_urls?.length) && (
+              {(submitted || (!dpp.is_timed && showSolution[q.id])) && (q.solution_text || q.solution_image_url || q.solution_image_urls?.length) && (
                 <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
@@ -395,7 +379,7 @@ export default function DPPPractice() {
                 >
                   <ChevronLeft className="w-4 h-4 mr-1" />Previous
                 </Button>
-                {!submitted && (
+                {!submitted && !dpp.is_timed && (
                   <Button variant="ghost" size="sm" onClick={() => toggleSolution(q.id)}>
                     <Eye className="w-4 h-4 mr-1" />
                     {showSolution[q.id] ? 'Hide' : 'Show'} Solution

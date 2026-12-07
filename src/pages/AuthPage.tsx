@@ -1,3 +1,4 @@
+import { safeReturnPath } from "@/lib/productIntegrity";
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -31,6 +32,11 @@ export default function AuthPage() {
     modeParam === 'reset' ? 'forgot' : 'login'
   );
   
+  const [recovering,setRecovering]=useState(modeParam==="recovery" || new URLSearchParams(window.location.hash.slice(1)).get("type")==="recovery");
+  const [newPassword,setNewPassword]=useState("");
+  const [confirmPassword,setConfirmPassword]=useState("");
+  const [recoveryError,setRecoveryError]=useState("");
+  const next=safeReturnPath(searchParams.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -49,15 +55,20 @@ export default function AuthPage() {
   const { toast } = useToast();
   const { signIn, signUp, user, isAdmin, isLoading: authLoading } = useAuth();
 
+  useEffect(()=>{
+    const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY"){setRecovering(true);setIsRedirecting(false);}});
+    return ()=>subscription.unsubscribe();
+  },[]);
   // Check if returning from OAuth callback
   useEffect(() => {
     const authCode = searchParams.get("code");
     const hashParams = new URLSearchParams(window.location.hash.substring(1));
     const accessToken = hashParams.get('access_token');
+    if (recovering) return;
     if (accessToken || authCode) {
       setIsRedirecting(true);
     }
-  }, [searchParams]);
+  }, [searchParams,recovering]);
 
   // Handle remember me
   useEffect(() => {
@@ -74,19 +85,19 @@ export default function AuthPage() {
   }, [rememberMe]);
 
   useEffect(() => {
-    if (!authLoading && user) {
+    if (!authLoading && user && !recovering) {
       setIsRedirecting(true);
       toast({
         title: "Welcome!",
         description: "Redirecting to your dashboard...",
       });
       const timer = setTimeout(() => {
-        const redirectPath = isAdmin ? "/admin" : "/dashboard";
+        const redirectPath = next || (isAdmin ? "/admin" : "/dashboard");
         navigate(redirectPath);
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [user, isAdmin, authLoading, navigate, toast]);
+  }, [user, isAdmin, authLoading, navigate, toast,recovering,next]);
 
   const validateForm = () => {
     try {
@@ -154,7 +165,8 @@ export default function AuthPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (mode !== 'forgot' && !validateForm()) return;
+    if (isLoading || (mode !== 'forgot' && !validateForm())) return;
+    if (mode === "forgot" && !z.string().email().safeParse(email.trim()).success){setErrors({email:"Enter a valid email"});return;}
     
     setIsLoading(true);
     setMessage("");
@@ -188,11 +200,11 @@ export default function AuthPage() {
             title: "Welcome back!",
             description: userIsAdmin ? "Redirecting to admin dashboard..." : "You've been successfully logged in.",
           });
-          navigate(userIsAdmin ? "/admin" : "/dashboard");
+          navigate(next || (userIsAdmin ? "/admin" : "/dashboard"),{replace:true});
         }
       } else if (mode === 'forgot') {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/auth?mode=reset`,
+          redirectTo: `${window.location.origin}/auth?mode=recovery`,
         });
         if (error) {
           toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -201,7 +213,7 @@ export default function AuthPage() {
           toast({ title: "Email sent", description: "Check your inbox for the reset link" });
         }
       }
-    } finally {
+    } catch(error){toast({title:"Request failed",description:error instanceof Error?error.message:"Please retry.",variant:"destructive"});} finally {
       setIsLoading(false);
     }
   };
@@ -229,8 +241,9 @@ export default function AuthPage() {
     }
   };
 
+  if(recovering)return <main className="min-h-screen grid place-items-center bg-background p-6"><div className="w-full max-w-sm rounded-xl border bg-card p-6 space-y-4"><h1 className="text-xl font-semibold">Choose a new password</h1>{authLoading?<p role="status">Checking recovery session…</p>:!user?<><p className="text-sm text-muted-foreground">The recovery link is invalid or expired.</p><Button onClick={()=>{setRecovering(false);setIsRedirecting(false);setMode("forgot");navigate("/auth?mode=reset",{replace:true});}}>Request another link</Button></>:<form className="space-y-3" onSubmit={async e=>{e.preventDefault();if(isLoading)return;if(newPassword.length<8||newPassword!==confirmPassword){setRecoveryError("Use at least eight characters and enter matching passwords.");return;}setIsLoading(true);setRecoveryError("");try{const {error}=await supabase.auth.updateUser({password:newPassword});if(error)throw error;await supabase.auth.signOut();toast({title:"Password updated",description:"Sign in with your new password."});setRecovering(false);setIsRedirecting(false);setMode("login");navigate("/auth",{replace:true});}catch(e){setRecoveryError(e instanceof Error?e.message:"Password update failed");}finally{setIsLoading(false);}}}><label className="block text-sm">New password<Input type="password" autoComplete="new-password" required minLength={8} value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label><label className="block text-sm">Confirm password<Input type="password" autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label>{recoveryError&&<p role="alert" className="text-sm text-destructive">{recoveryError}</p>}<Button disabled={isLoading} className="w-full">{isLoading?"Saving…":"Update password"}</Button></form>}</div></main>;
   // Show full-page loading when redirecting after OAuth
-  if (isRedirecting || (authLoading && !user)) {
+  if ((isRedirecting && (authLoading || !!user)) || (authLoading && !user)) {
     return (
       <div className="auth-page min-h-screen bg-background flex items-center justify-center relative overflow-hidden">
         <div className="fixed inset-0 pointer-events-none">

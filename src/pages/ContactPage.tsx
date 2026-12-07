@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -66,10 +67,17 @@ const officeInfo = [
 ];
 
 export default function ContactPage() {
-  const handleSubmit = (e: React.FormEvent) => {
+  const [prepared,setPrepared]=useState(false);
+  const handleSubmit=(e:React.FormEvent<HTMLFormElement>)=>{
     e.preventDefault();
-    // Form submission logic would go here
-    alert("Thank you for your message! We'll get back to you soon.");
+    const form=new FormData(e.currentTarget);
+    const name=[form.get("firstName"),form.get("lastName")].join(" ").trim();
+    const subject=String(form.get("subject")||"").trim();
+    const message=String(form.get("message")||"").trim();
+    if(!name||!subject||!message)return;
+    const body="Name: "+name+"\nEmail: "+String(form.get("email"))+"\n\n"+message;
+    window.location.href="mailto:support@phynetix.me?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+    setPrepared(true);
   };
 
   return (
@@ -200,7 +208,7 @@ export default function ContactPage() {
                   <div className="space-y-2">
                     <Label htmlFor="firstName">First Name</Label>
                     <Input
-                      id="firstName"
+                      id="firstName" name="firstName" maxLength={80}
                       placeholder="John"
                       required
                       className="bg-background/50"
@@ -209,7 +217,7 @@ export default function ContactPage() {
                   <div className="space-y-2">
                     <Label htmlFor="lastName">Last Name</Label>
                     <Input
-                      id="lastName"
+                      id="lastName" name="lastName" maxLength={80}
                       placeholder="Doe"
                       required
                       className="bg-background/50"
@@ -220,7 +228,7 @@ export default function ContactPage() {
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
                   <Input
-                    id="email"
+                    id="email" name="email" maxLength={254}
                     type="email"
                     placeholder="john.doe@example.com"
                     required
@@ -231,7 +239,7 @@ export default function ContactPage() {
                 <div className="space-y-2">
                   <Label htmlFor="subject">Subject</Label>
                   <Input
-                    id="subject"
+                    id="subject" name="subject" maxLength={150}
                     placeholder="What is this regarding?"
                     required
                     className="bg-background/50"
@@ -241,7 +249,7 @@ export default function ContactPage() {
                 <div className="space-y-2">
                   <Label htmlFor="message">Message</Label>
                   <Textarea
-                    id="message"
+                    id="message" name="message" maxLength={1800}
                     placeholder="Tell us more about your inquiry..."
                     rows={5}
                     required
@@ -250,9 +258,10 @@ export default function ContactPage() {
                 </div>
 
                 <Button type="submit" variant="gradient" className="w-full" size="lg">
-                  Send Message
+                  Open email draft
                   <Send className="w-4 h-4 ml-2" />
                 </Button>
+                <p className="text-xs text-muted-foreground">This opens your email app. The message is only sent when you send it there.</p>{prepared&&<p role="status" className="text-sm">Draft prepared. Please send it from your email app, or email support@phynetix.me directly.</p>}
               </form>
             </motion.div>
 

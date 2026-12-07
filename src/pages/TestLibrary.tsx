@@ -1,3 +1,4 @@
+import { activeEnrollment,latestDate } from "@/lib/productIntegrity";
 import { useEffect, useMemo, useState } from "react";
 import { Menu, Search, BookOpen } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -25,6 +26,7 @@ interface AttemptRow {
   test_id: string;
   completed_at: string | null;
   started_at: string | null;
+  extra_time_minutes?: number | null;
 }
 
 const FILTERS = ["all", "not-attempted", "attempted", "upcoming", "resume"] as const;
@@ -35,41 +37,46 @@ export default function TestLibrary() {
   const [rows, setRows] = useState<BatchTestRow[]>([]);
   const [attempts, setAttempts] = useState<AttemptRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError,setLoadError]=useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("__all__");
   const [categoryInitialized, setCategoryInitialized] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
-  useEffect(() => { if (user) load(); }, [user]);
+  useEffect(() => { if (user) load(); }, [user?.id]);
 
   const load = async () => {
-    setLoading(true);
-    const { data: enrollments } = await supabase
+    setLoading(true);setLoadError(false);
+    try {
+    const { data: enrollments,error: enrollmentError } = await supabase
       .from("batch_enrollments")
-      .select("batch_id")
+      .select("batch_id,status,is_active,expires_at")
       .eq("user_id", user!.id)
       .eq("status", "active");
-    const batchIds = (enrollments || []).map((e: any) => e.batch_id);
+    if(enrollmentError)throw enrollmentError;
+    const batchIds = (enrollments || []).filter(e=>activeEnrollment(e)).map(e=>e.batch_id);
 
     if (batchIds.length) {
-      const { data: bt } = await supabase
+      const { data: bt,error:testsError } = await supabase
         .from("batch_tests")
         .select(`test_id, section_id, batch_id, unlock_date, display_order, order_index, section:course_sections(id, name, display_order), tests(*)`)
         .in("batch_id", batchIds)
         .order("display_order", { ascending: true });
+      if(testsError)throw testsError;
       setRows((bt as any) || []);
     } else {
       setRows([]);
     }
 
-    const { data: att } = await supabase
+    const { data: att,error:attemptError } = await supabase
       .from("test_attempts")
-      .select("id, test_id, completed_at, started_at")
-      .eq("user_id", user!.id);
+      .select("id, test_id, completed_at, started_at, extra_time_minutes")
+      .eq("user_id", user!.id).order("started_at",{ascending:false});
+    if(attemptError)throw attemptError;
     setAttempts((att as any) || []);
 
-    setLoading(false);
+    }catch{setLoadError(true);}finally{setLoading(false);}
   };
 
   const categories: CategoryItem[] = useMemo(() => {
@@ -108,13 +115,13 @@ export default function TestLibrary() {
     const ordered = [...rows].sort((a, b) => (a.display_order ?? a.order_index ?? 9999) - (b.display_order ?? b.order_index ?? 9999));
     for (const r of ordered) {
       if (selectedCategory !== "__all__" && r.section_id !== selectedCategory) continue;
-      if (!r.tests || seen.has(r.test_id)) continue;
+      if (!r.tests || r.tests.is_published!==true || seen.has(r.test_id)) continue;
       seen.add(r.test_id);
       const att = attempts.find(a => a.test_id === r.test_id);
       const duration = r.tests.duration_minutes || 0;
       let expired = false;
       if (att && !att.completed_at && att.started_at && duration > 0) {
-        const endMs = new Date(att.started_at).getTime() + duration * 60 * 1000;
+        const endMs = new Date(att.started_at).getTime() + (duration+(att.extra_time_minutes??0)) * 60 * 1000;
         if (endMs <= now) expired = true;
       }
       list.push({
@@ -125,9 +132,9 @@ export default function TestLibrary() {
         duration_minutes: duration,
         total_questions: r.tests.total_questions ?? undefined,
         total_marks: r.tests.total_marks ?? undefined,
-        scheduled_at: r.tests.scheduled_at || r.unlock_date,
-        isCompleted: !!att?.completed_at || expired,
-        isInProgress: !!att && !att.completed_at && !expired,
+        scheduled_at: latestDate(r.tests.scheduled_at,r.unlock_date),
+        isCompleted: !!att?.completed_at,
+        isInProgress: !!att && !att.completed_at,
         attemptId: att?.id,
       });
     }
@@ -207,7 +214,7 @@ export default function TestLibrary() {
 
         {loading ? (
           <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>
-        ) : visibleTests.length === 0 ? (
+        ) : loadError ? (<div role="alert" className="rounded-xl border p-6">Unable to load tests. <Button onClick={()=>void load()}>Retry</Button></div>) : visibleTests.length === 0 ? (
           <div className="text-center py-12 rounded-xl border border-border bg-secondary/20">
             <BookOpen className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-50" />
             <h3 className="font-semibold mb-1">No tests found</h3>

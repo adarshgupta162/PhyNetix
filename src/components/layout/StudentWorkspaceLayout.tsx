@@ -83,7 +83,7 @@ export default function StudentWorkspaceLayout({ children }: { children: React.R
     if (!error) setNotices((items) => items.map((item) => ({ ...item, is_read: true })));
   };
 
-  if (!isLoading && !user) return <Navigate to="/auth" replace/>;
+  if (!isLoading && !user) return <Navigate to={"/auth?next="+encodeURIComponent(location.pathname+location.search+location.hash)} replace/>;
   if (isLoading) return <div className="min-h-screen bg-[#050A12] grid place-items-center"><div className="h-8 w-8 rounded-full border-2 border-[#233A54] border-t-[#36A9FF] animate-spin" /></div>;
 
   const Sidebar = ({ mobile = false }: { mobile?: boolean }) => (
