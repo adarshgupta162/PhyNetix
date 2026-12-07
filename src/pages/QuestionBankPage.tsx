@@ -90,6 +90,7 @@ export default function QuestionBankPage() {
   const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(null);
   const [difficultyFilter, setDifficultyFilter] = useState<string>("all");
   const [loading, setLoading] = useState(true);
+  const [requestError,setRequestError]=useState("");
 
   // Attempt dialog
   const [attemptDialog, setAttemptDialog] = useState<Question | null>(null);
@@ -123,18 +124,19 @@ export default function QuestionBankPage() {
   }, [selectedChapter]);
 
   const fetchCourses = async () => {
-    setLoading(true);
+    setLoading(true);setRequestError("");
     const { data, error } = await supabase
       .from("qb_courses")
       .select("*")
       .order("title");
     if (!error) {
       setCourses(data || []);
-    }
+    }else setRequestError("Unable to load courses. Please retry.");
     setLoading(false);
   };
 
   const fetchChapters = async (courseId: string) => {
+    setChapters([]);setSelectedChapter(null);setQuestions([]);setRequestError("");
     const { data, error } = await supabase
       .from("qb_chapters")
       .select("*")
@@ -142,10 +144,11 @@ export default function QuestionBankPage() {
       .order("order_index");
     if (!error) {
       setChapters(data || []);
-    }
+    }else setRequestError("Unable to load chapters. Please retry.");
   };
 
   const fetchQuestions = async (chapterId: string) => {
+    setQuestions([]);setRequestError("");
     const { data, error } = await supabase
       .from("qb_questions")
       .select("*")
@@ -160,7 +163,7 @@ export default function QuestionBankPage() {
         correct: q.correct as string | string[] | number,
         marks: q.marks as { positive: number; negative: number },
       })));
-    }
+    }else setRequestError("Unable to load questions. Please retry.");
   };
 
   const fetchBookmarks = async () => {
@@ -179,7 +182,7 @@ export default function QuestionBankPage() {
     const { data } = await supabase
       .from("qb_attempts")
       .select("question_id, is_correct")
-      .eq("user_id", user.id);
+      .eq("user_id", user.id).order("attempted_at",{ascending:true});
     if (data) {
       const attemptsMap = new Map<string, boolean>();
       data.forEach((a) => attemptsMap.set(a.question_id, a.is_correct));
@@ -271,6 +274,7 @@ export default function QuestionBankPage() {
   if (loading) {
     return (
       <DashboardLayout>
+      {requestError&&<div role="alert" className="rounded-xl border p-4">{requestError} <Button onClick={()=>selectedChapter?void fetchQuestions(selectedChapter.id):selectedCourse?void fetchChapters(selectedCourse.id):void fetchCourses()}>Retry</Button></div>}
       <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-8"><Link to="/question-bank/foundation" className="flex items-center justify-between gap-4 rounded-xl border bg-card p-4 hover:bg-muted/50"><div><h2 className="font-semibold">PCM Foundation Practice</h2><p className="text-sm text-muted-foreground">1,140 original questions and 45 concept lessons</p></div><ChevronRight className="shrink-0" size={20}/></Link></div>
         <div className="min-h-screen flex items-center justify-center">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary" />

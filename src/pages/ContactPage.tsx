@@ -52,17 +52,17 @@ const officeInfo = [
   {
     icon: MapPin,
     title: "Office Location",
-    content: "New Delhi, India"
+    content: "Online support"
   },
   {
     icon: Clock,
     title: "Business Hours",
-    content: "Monday - Saturday: 9 AM - 6 PM IST"
+    content: "Contact us by email"
   },
   {
     icon: Mail,
     title: "Response Time",
-    content: "Within 24-48 hours"
+    content: "Response time varies"
   }
 ];
 

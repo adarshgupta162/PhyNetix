@@ -201,12 +201,12 @@ export function useEnrolledBatchIds() {
 
       const { data, error } = await supabase
         .from('batch_enrollments')
-        .select('batch_id')
+        .select('batch_id,status,is_active,expires_at')
         .eq('user_id', user.id)
         .eq('is_active', true);
 
       if (error) throw error;
-      return data.map(e => e.batch_id);
+      return data.filter(e=>activeEnrollment(e)).map(e => e.batch_id);
     },
     enabled: !!user,
   });

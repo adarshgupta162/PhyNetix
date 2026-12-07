@@ -20,8 +20,9 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!user) return;
     try {
+      setPreferences(defaults);
       const saved = window.localStorage.getItem(`phynetix:preferences:${user.id}`);
-      if (saved) setPreferences({ ...defaults, ...JSON.parse(saved) });
+      if(saved){const data=JSON.parse(saved);setPreferences(Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,typeof data[k]==="boolean"?data[k]:v])) as Preferences);}
     } catch {
       toast.error("Couldn't load saved preferences on this device.");
     }

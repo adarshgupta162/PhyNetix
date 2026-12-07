@@ -30,6 +30,7 @@ const navItems = [
 const titles: Record<string, string> = {
   "/dashboard": "Dashboard", "/my-batches": "My Batches", "/tests": "Test Library",
   "/dpps": "Daily Practice Problems", "/analytics": "Analytics", "/real-exam-calculator": "Real Exam Calculator", "/settings": "Settings",
+  "/question-bank": "Question Bank", "/question-bank/foundation": "Foundation Practice", "/question-bank/foundation/courses": "Foundation Courses",
   "/profile": "My Profile", "/payments": "Payment History", "/batches": "Explore Courses",
 };
 
@@ -71,7 +72,7 @@ export default function StudentWorkspaceLayout({ children }: { children: React.R
     return () => { void supabase.removeChannel(channel); };
   }, [user]);
 
-  const logout = async () => { await signOut(); navigate("/auth"); };
+  const logout = async () => { try{await signOut();navigate("/auth",{replace:true});}catch{window.alert("Sign out failed. Please retry.");} };
   const markRead = async (id: string) => {
     if (!user) return;
     const { error } = await supabase.from("notifications").update({ is_read: true }).eq("id", id).eq("user_id", user.id);

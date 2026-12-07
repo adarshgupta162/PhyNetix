@@ -1,3 +1,4 @@
+import { activeEnrollment } from "@/lib/productIntegrity";
 import { useEffect, useMemo, useState } from "react";
 import { BookOpen, CalendarDays, CheckCircle2, ChevronRight, Clock3, Filter, Search, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,8 @@ export default function DPPPage() {
   const navigate = useNavigate();
   const [dpps, setDpps] = useState<DPP[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError,setLoadError]=useState(false);
+  const [retry,setRetry]=useState(0);
   const [search, setSearch] = useState("");
   const [subject, setSubject] = useState("all");
   const [status, setStatus] = useState("all");
@@ -37,12 +40,12 @@ export default function DPPPage() {
     if (!user) { setLoading(false); return; }
     let cancelled = false;
     const fetchDPPs = async () => {
-      setLoading(true);
+      setLoading(true);setLoadError(false);
       try {
         const { data: rows, error } = await supabase.from("dpps").select("*")
           .eq("is_published", true).order("publish_date", { ascending: false });
         if (error) throw error;
-        const published = rows || [];
+        const published = (rows || []).filter(d=>!d.publish_date||Date.parse(d.publish_date)<=Date.now());
         if (!published.length) { if (!cancelled) setDpps([]); return; }
 
         const ids = published.map((d) => d.id);
@@ -67,9 +70,9 @@ export default function DPPPage() {
         let enrolledIds = new Set<string>();
         if (restricted.length) {
           const { data: enrollments, error: enrollmentError } = await supabase.from("batch_enrollments")
-            .select("batch_id").eq("user_id", user.id).eq("is_active", true);
+            .select("batch_id,status,is_active,expires_at").eq("user_id", user.id).eq("is_active", true);
           if (enrollmentError) throw enrollmentError;
-          enrolledIds = new Set((enrollments || []).map((e) => e.batch_id));
+          enrolledIds = new Set((enrollments || []).filter(e=>activeEnrollment(e)).map((e) => e.batch_id));
         }
 
         const visible = published.filter((d) =>
@@ -82,14 +85,14 @@ export default function DPPPage() {
         if (!cancelled) setDpps(visible);
       } catch (error) {
         console.error("Failed to load DPPs:", error);
-        if (!cancelled) toast.error("Couldn't load practice sets. Please refresh and try again.");
+        if (!cancelled) setLoadError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
     void fetchDPPs();
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user?.id,retry]);
 
   const subjects = useMemo(() => Array.from(new Set(dpps.map((d) => d.subject).filter(Boolean)).values()).sort(), [dpps]);
   const filtered = useMemo(() => dpps.filter((d) => {
@@ -124,7 +127,7 @@ export default function DPPPage() {
           <Select value={status} onValueChange={setStatus}><SelectTrigger className="h-10 w-full border-white/10 bg-[#0D1213] text-slate-200 sm:w-40"><SelectValue placeholder="Status" /></SelectTrigger><SelectContent><SelectItem value="all">All statuses</SelectItem><SelectItem value="pending">Not attempted</SelectItem><SelectItem value="completed">Completed</SelectItem></SelectContent></Select>
         </section>
 
-        {loading ? <div className="grid gap-3 md:grid-cols-2"><div className="h-48 animate-pulse rounded-2xl bg-white/[0.04]" /><div className="h-48 animate-pulse rounded-2xl bg-white/[0.04]" /></div>
+        {loadError?<div role="alert" className="rounded-xl border p-6">Practice sets could not be loaded. <Button onClick={()=>setRetry(v=>v+1)}>Retry</Button></div>:loading ? <div className="grid gap-3 md:grid-cols-2"><div className="h-48 animate-pulse rounded-2xl bg-white/[0.04]" /><div className="h-48 animate-pulse rounded-2xl bg-white/[0.04]" /></div>
           : filtered.length === 0 ? <div className="rounded-2xl border border-dashed border-white/10 px-6 py-16 text-center"><BookOpen className="mx-auto mb-3 text-slate-600" size={28} /><h2 className="text-sm font-semibold text-slate-200">{dpps.length ? "No matching practice sets" : "No practice sets available"}</h2><p className="mt-1 text-xs text-slate-500">{dpps.length ? "Try changing your search or filters." : "Published DPPs will appear here when they're available to your account."}</p>{(search || subject !== "all" || status !== "all") && <Button variant="outline" className="mt-4 border-white/10 text-slate-300" onClick={() => { setSearch(""); setSubject("all"); setStatus("all"); }}>Clear filters</Button>}</div>
           : <div className="grid gap-3 lg:grid-cols-2">{filtered.map((dpp) => {
             const percentage = dpp.score != null && dpp.total ? Math.max(0, Math.min(100, (dpp.score / dpp.total) * 100)) : null;

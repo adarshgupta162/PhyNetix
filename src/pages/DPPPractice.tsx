@@ -1,4 +1,4 @@
-import { hasPracticeAnswer,practiceCorrect } from "@/lib/productIntegrity";
+import { activeEnrollment,hasPracticeAnswer,practiceCorrect } from "@/lib/productIntegrity";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -47,7 +47,7 @@ interface DPPInfo {
 export default function DPPPractice() {
   const { dppId } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user,isLoading:authLoading } = useAuth();
   const { toast } = useToast();
 
   const [dpp, setDpp] = useState<DPPInfo | null>(null);
@@ -65,22 +65,32 @@ export default function DPPPractice() {
   const [startTime] = useState(Date.now());
 
   useEffect(() => {
-    if (dppId) fetchData();
-  }, [dppId]);
+    if(authLoading)return;
+    if(!user){navigate("/auth?next="+encodeURIComponent("/dpp/"+dppId),{replace:true});return;}
+    if(dppId)fetchData();
+  },[dppId,user?.id,authLoading]);
 
   useEffect(()=>{
     if(!dpp?.is_timed||!dpp.duration_minutes||submitted||loading)return;
     const end=Date.now()+dpp.duration_minutes*60000;
     const tick=()=>{const remaining=Math.max(0,Math.ceil((end-Date.now())/1000));setTimeLeft(remaining);if(remaining===0)void handleSubmit();};
     tick();const timer=setInterval(tick,500);return ()=>clearInterval(timer);
-  },[dpp,submitted,loading]);
+  },[dpp,submitted,loading,user?.id]);
   const fetchData = async () => {
     setLoading(true);setLoadError(false);
-    try{const [dppRes, qRes] = await Promise.all([
-      supabase.from('dpps').select('id, title, subject, chapter, is_timed, duration_minutes').eq('id', dppId!).eq('is_published',true).single(),
+    try{const dppRes=await supabase.from("dpps").select("id,title,subject,chapter,is_timed,duration_minutes,publish_date,access_type,batch_id").eq("id",dppId!).eq("is_published",true).single();
+    if(dppRes.error||!dppRes.data)throw dppRes.error||Error("Practice unavailable");
+    if(dppRes.data.publish_date&&Date.parse(dppRes.data.publish_date)>Date.now())throw Error("Not yet released");
+    if(dppRes.data.access_type==="batch_only"){
+      if(!user||!dppRes.data.batch_id)throw Error("Enrollment required");
+      const {data,error}=await supabase.from("batch_enrollments").select("status,is_active,expires_at").eq("user_id",user.id).eq("batch_id",dppRes.data.batch_id).maybeSingle();
+      if(error||!activeEnrollment(data))throw Error("Active enrollment required");
+    }else if(dppRes.data.access_type!=="public")throw Error("Practice unavailable");
+    const [qRes] = await Promise.all([
       supabase.from('dpp_questions').select('*').eq('dpp_id', dppId!).order('order_index'),
     ]);
-    if(dppRes.error||qRes.error)throw dppRes.error||qRes.error;
+    if(qRes.error)throw qRes.error;
+    submissionLock.current=false;answersRef.current={};setAnswers({});setSubmitted(false);setCurrentQ(0);setShowSolution({});
     if (dppRes.data) setDpp(dppRes.data);
     if (qRes.data) setQuestions(qRes.data as DPPQuestion[]);
     }catch{setLoadError(true);}finally{setLoading(false);}

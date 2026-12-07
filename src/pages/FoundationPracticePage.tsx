@@ -1,5 +1,5 @@
 import { useAuth } from "@/hooks/useAuth";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, CheckCircle2, XCircle } from "lucide-react";
@@ -27,6 +27,10 @@ export default function FoundationPracticePage() {
   const [answers,setAnswers] = useState<Record<string,string>>({});
   const [checked,setChecked] = useState<Record<string,boolean>>({});
   const [statusFilter,setStatusFilter]=useState("all");
+  const [loadedFor,setLoadedFor]=useState<string|null>(null);
+  const storageKey=user?.id?"phynetix:foundation-progress:"+user.id:null;
+  useEffect(()=>{setAnswers({});setChecked({});setLoadedFor(null);if(!storageKey)return;try{const data=JSON.parse(localStorage.getItem(storageKey)||"{}");if(data.answers&&typeof data.answers==="object")setAnswers(data.answers);if(data.checked&&typeof data.checked==="object")setChecked(data.checked);}catch{}setLoadedFor(storageKey);},[storageKey]);
+  useEffect(()=>{if(!storageKey||loadedFor!==storageKey)return;try{localStorage.setItem(storageKey,JSON.stringify({answers,checked}));}catch{}},[storageKey,loadedFor,answers,checked]);
   const {data:items=EMPTY,isPending,isError,refetch}=useQuery({queryKey:["foundation-questions",subject],staleTime:Infinity,gcTime:30*60*1000,retry:false,queryFn:async()=>{
     const [{default:raw},{default:Papa}]=await Promise.all([subjectData[subject](),import("papaparse")]);
     const parsed=Papa.parse<PracticeQuestion>(raw,{header:true,skipEmptyLines:true});
@@ -49,7 +53,7 @@ export default function FoundationPracticePage() {
       <Link to="/question-bank" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={15}/> Question bank</Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">PhyNetix · Foundation practice</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Build your PCM foundations</h1><p className="mt-2 max-w-xl text-sm text-muted-foreground">Original foundation and standard-level practice with worked explanations. Not official previous-year papers.</p></div>
-        <div className="rounded-lg border bg-card px-4 py-3"><div className="text-xl font-semibold tabular-nums">{attempted}/380</div><div className="text-xs text-muted-foreground">Attempted this session</div></div>
+        <div className="rounded-lg border bg-card px-4 py-3"><div className="text-xl font-semibold tabular-nums">{attempted}/380</div><div className="text-xs text-muted-foreground">Attempted on this device</div></div>
       </div>
     </header>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"><div><h2 className="font-semibold">Need a concept refresher?</h2><p className="text-sm text-muted-foreground">45 foundation lessons with worked examples and linked practice.</p></div><Button asChild variant="outline" size="sm"><Link to="/question-bank/foundation/courses">Study courses <ArrowRight size={15} className="ml-2"/></Link></Button></div>

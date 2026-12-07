@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import { Eye, EyeOff, Mail, Lock, User, Sparkles, ArrowRight, CheckCircle2, ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,9 +46,7 @@ export default function AuthPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [appleLoading, setAppleLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
-  const [rememberMe, setRememberMe] = useState(() => {
-    return localStorage.getItem('rememberMe') === 'true';
-  });
+
   
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -70,22 +67,8 @@ export default function AuthPage() {
     }
   }, [searchParams,recovering]);
 
-  // Handle remember me
   useEffect(() => {
-    localStorage.setItem('rememberMe', String(rememberMe));
-    
-    if (!rememberMe) {
-      const handleBeforeUnload = () => {
-        sessionStorage.setItem('sessionActive', 'true');
-      };
-      
-      window.addEventListener('beforeunload', handleBeforeUnload);
-      return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-    }
-  }, [rememberMe]);
-
-  useEffect(() => {
-    if (!authLoading && user && !recovering) {
+    if (!authLoading && user && !recovering && mode!=="forgot") {
       setIsRedirecting(true);
       toast({
         title: "Welcome!",
@@ -97,12 +80,12 @@ export default function AuthPage() {
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [user, isAdmin, authLoading, navigate, toast,recovering,next]);
+  }, [user, isAdmin, authLoading, navigate, toast,recovering,next,mode]);
 
   const validateForm = () => {
     try {
       if (mode === 'signup') {
-        signupSchema.parse({ email, password, fullName });
+        signupSchema.parse({ email:email.trim(), password, fullName:fullName.trim() });
       } else if (mode === 'login') {
         loginSchema.parse({ email, password });
       }
@@ -124,7 +107,6 @@ export default function AuthPage() {
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
-    localStorage.setItem('rememberMe', String(rememberMe));
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -144,7 +126,6 @@ export default function AuthPage() {
 
   const handleAppleSignIn = async () => {
     setAppleLoading(true);
-    localStorage.setItem('rememberMe', String(rememberMe));
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "apple",
@@ -173,7 +154,7 @@ export default function AuthPage() {
     
     try {
       if (mode === 'signup') {
-        const { error } = await signUp(email, password, fullName);
+        const { error } = await signUp(email.trim(), password, fullName.trim());
         if (error) {
           if (error.message.includes("already registered")) {
             toast({
@@ -192,7 +173,7 @@ export default function AuthPage() {
           });
         }
       } else if (mode === 'login') {
-        const { error, isAdmin: userIsAdmin } = await signIn(email, password);
+        const { error, isAdmin: userIsAdmin } = await signIn(email.trim(), password);
         if (error) {
           toast({ title: "Login failed", description: "Invalid email or password", variant: "destructive" });
         } else {
@@ -203,7 +184,7 @@ export default function AuthPage() {
           navigate(next || (userIsAdmin ? "/admin" : "/dashboard"),{replace:true});
         }
       } else if (mode === 'forgot') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}/auth?mode=recovery`,
         });
         if (error) {
@@ -405,19 +386,7 @@ export default function AuthPage() {
 
               {mode === 'login' && (
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="rememberMe"
-                      checked={rememberMe}
-                      onCheckedChange={(checked) => setRememberMe(checked === true)}
-                    />
-                    <label
-                      htmlFor="rememberMe"
-                      className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
-                    >
-                      Remember me
-                    </label>
-                  </div>
+                  <span className="text-xs text-muted-foreground">Session stays signed in until you sign out.</span>
                   <button
                     type="button"
                     onClick={() => setMode('forgot')}

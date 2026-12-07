@@ -146,6 +146,8 @@ export function StaffRolesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let cancelled=false;
+    setUserRoles([]);setActiveRoleState(null);setIsLoading(true);
     const loadRoles = async () => {
       if (authLoading) return;
       
@@ -157,6 +159,7 @@ export function StaffRolesProvider({ children }: { children: ReactNode }) {
       }
 
       const roles = await fetchUserRoles(user.id);
+      if(cancelled)return;
       const staffRoles = roles.filter(r => STAFF_ROLES.includes(r));
       setUserRoles(staffRoles);
 
@@ -177,12 +180,14 @@ export function StaffRolesProvider({ children }: { children: ReactNode }) {
     };
 
     loadRoles();
+    return ()=>{cancelled=true;};
   }, [user?.id, authLoading, fetchUserRoles]);
 
   const setActiveRole = useCallback((role: AppRole) => {
+    if(!userRoles.includes(role))return;
     setActiveRoleState(role);
     localStorage.setItem('activeStaffRole', role);
-  }, []);
+  }, [userRoles]);
 
   const hasRole = useCallback((role: AppRole) => {
     return userRoles.includes(role) || userRoles.includes('admin');

@@ -68,7 +68,7 @@ export default function CheckoutPage() {
   const basePrice = batch?.price ?? 0;
   const discount = coupon?.computed_discount ?? 0;
   const finalPrice = Math.max(0, basePrice - discount);
-  const canEnroll = !verificationPending && !!batch?.is_active;
+  const canEnroll = !verificationPending && !!batch?.is_active && batch.is_published===true && (!batch.enrollment_deadline||Date.parse(batch.enrollment_deadline)>Date.now());
 
   const handleApplyCoupon = async () => {
     if (!couponCode.trim() || !batchId) return;
@@ -131,9 +131,9 @@ export default function CheckoutPage() {
   };
 
   const handleEnroll = async () => {
-    if(enrollmentLock.current||verificationPending)return;
+    if(enrollmentLock.current||!canEnroll)return;
     if (!user || !batchId || !batch) { toast.error("Please log in"); return; }
-    if (!studentDetails.full_name.trim() || !studentDetails.phone.trim() || !user.email) {
+    if (!studentDetails.full_name.trim() || !/^\+?[0-9][0-9 ()-]{6,19}$/.test(studentDetails.phone.trim()) || !user.email) {
       toast.error("Add your name and phone number to continue.");
       return;
     }
@@ -259,7 +259,7 @@ export default function CheckoutPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Payment</CardTitle>
-                <CardDescription>Pay securely with Razorpay (UPI, cards, netbanking)</CardDescription>
+                <CardDescription>{finalPrice===0?"No payment required for this enrollment.":"Pay securely with Razorpay (UPI, cards, netbanking)"}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-3">
@@ -302,7 +302,7 @@ export default function CheckoutPage() {
                     <div className="relative flex-1">
                       <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                       <Input id="coupon" placeholder="Enter coupon code" value={couponCode}
-                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())} className="pl-9" />
+                        onChange={(e) => {setCouponCode(e.target.value.toUpperCase());setCoupon(null);}} className="pl-9" />
                     </div>
                     <Button variant="secondary" onClick={handleApplyCoupon} disabled={applying || !couponCode.trim()}>
                       {applying ? "Applying..." : "Apply"}
@@ -316,6 +316,7 @@ export default function CheckoutPage() {
                   <div className="flex items-center gap-2 text-sm"><CheckCircle className="w-4 h-4 text-primary" />Instant access after payment</div>
                 </div>
               </CardContent>
+              {verificationPending&&<p role="alert" className="px-6 pb-3 text-sm text-amber-500">Payment confirmation is pending. Do not pay again. <a className="underline" href="/payments">Check payment history</a> or contact support.</p>}
               <CardFooter>
                 <Button className="w-full" size="lg" onClick={handleEnroll} disabled={!canEnroll || submitting}>
                   {submitting ? "Processing..." : finalPrice === 0 ? "Enroll Now (Free)" : `Pay ₹${finalPrice.toLocaleString('en-IN')}`}
