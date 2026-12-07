@@ -28,7 +28,7 @@ export default function FoundationPracticePage() {
   const filtered = useMemo(()=>items.filter(q=>(!chapter||q.chapter===chapter)&&(!query||[q.question_text,q.chapter,q.topic].join(" ").toLowerCase().includes(query.toLowerCase()))),[items,chapter,query]);
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const current=Math.min(page,pages-1);
-  const id=(q:PracticeQuestion)=>q.tags.split(";").at(-1)||q.question_text;
+  const id=(q:PracticeQuestion)=>q.tags.split(";").slice(-1)[0]||q.question_text;
   const isCorrect=(q:PracticeQuestion)=>{
     const answer=answers[id(q)]??"";
     if(q.question_type==="integer")return answer.trim()!==""&&Number.isFinite(Number(answer))&&Math.abs(Number(answer)-Number(q.correct_answer))<0.01;
@@ -39,7 +39,7 @@ export default function FoundationPracticePage() {
     <header className="space-y-3">
       <Link to="/question-bank" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={15}/> Question bank</Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">PhyNetix · Foundation practice</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Build your PCM foundations</h1><p className="mt-2 max-w-xl text-sm text-muted-foreground">Original practice questions with worked explanations. Foundation difficulty, not official previous-year papers.</p></div>
+        <div><p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">PhyNetix · Foundation practice</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Build your PCM foundations</h1><p className="mt-2 max-w-xl text-sm text-muted-foreground">Original foundation and standard-level practice with worked explanations. Not official previous-year papers.</p></div>
         <div className="rounded-lg border bg-card px-4 py-3"><div className="text-xl font-semibold tabular-nums">{attempted}/{items.length}</div><div className="text-xs text-muted-foreground">Attempted this session</div></div>
       </div>
     </header>
@@ -52,7 +52,7 @@ export default function FoundationPracticePage() {
     {filtered.slice(current*pageSize,(current+1)*pageSize).map((q,i)=>{
       const key=id(q),done=Boolean(checked[key]),answer=answers[key]??"",correct=isCorrect(q);
       return <article key={key} className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Q{current*pageSize+i+1} · {q.chapter}</span><span>{q.question_type==="integer"?"Numerical":"Single correct"} · {key}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Q{current*pageSize+i+1} · {q.chapter}</span><span>{q.question_type==="integer"?"Numerical":"Single correct"} · {q.difficulty} · {key}</span></div>
         <h2 className="text-base font-medium leading-relaxed">{q.question_text}</h2>
         {q.question_image_url&&<img className="max-h-56 w-full max-w-md rounded-md border bg-white object-contain" src={q.question_image_url} alt={q.topic+" diagram"} loading="lazy"/>}
         {q.question_type==="integer"?<Input className="max-w-xs" inputMode="decimal" placeholder="Enter numerical answer" aria-label="Numerical answer" disabled={done} value={answer} onChange={e=>setAnswers(a=>({...a,[key]:e.target.value}))}/>:<div className="grid gap-2 sm:grid-cols-2">{["A","B","C","D"].map((option,j)=><button key={option} type="button" disabled={done} aria-pressed={answer===option} className={`rounded-lg border p-3 text-left text-sm transition-colors ${done&&option===q.correct_answer?"border-emerald-600 bg-emerald-500/10":answer===option?"border-primary bg-primary/10":"hover:bg-muted"}`} onClick={()=>setAnswers(a=>({...a,[key]:option}))}><span className="mr-3 font-semibold">{option}.</span>{q["option_"+(j+1)]}</button>)}</div>}

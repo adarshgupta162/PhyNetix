@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -121,23 +122,23 @@ export default function SolutionsPage() {
       // Fetch test details
       const { data: test } = await supabase
         .from("tests")
-        .select("name")
+        .select("name, show_solutions")
         .eq("id", testId)
         .single();
 
-      if (test) {
-        setTestName(test.name);
-      }
+      if (!test || test.show_solutions === false) { toast.info("Solutions are not available for this test."); navigate("/tests"); return; }
+      setTestName(test.name);
 
       // Fetch user's attempt
       const { data: attempt } = await supabase
         .from("test_attempts")
-        .select("answers")
+        .select("answers, completed_at, result_available_at, awaiting_result")
         .eq("test_id", testId)
         .eq("user_id", user.id)
-        .single();
+        .not("completed_at", "is", null).order("completed_at", {ascending:false}).limit(1).maybeSingle();
 
-      const userAnswers = (attempt?.answers as Record<string, any>) || {};
+      if (!attempt || (attempt.result_available_at && Date.parse(attempt.result_available_at) > Date.now()) || (attempt.awaiting_result && !attempt.result_available_at)) { toast.info("Complete the test and wait for the result release."); navigate("/tests"); return; }
+      const userAnswers = (attempt.answers as Record<string, any>) || {};
 
       // Fetch all attempts for stats
       const { data: allAttempts } = await supabase

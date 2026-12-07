@@ -1,4 +1,4 @@
-import {writeFileSync,mkdirSync} from 'node:fs';
+import {writeFileSync,mkdirSync,readFileSync} from 'node:fs';
 function generate(){
 const subjects=["Physics","Chemistry","Mathematics"], families=[[],[],[]];
 const f=(s,chapter,topic,fn,img="")=>families[s].push({chapter,topic,fn,img});
@@ -83,6 +83,17 @@ if(rows.length!==1080||seen.size!==1080||papers.length!==10||new Set(papers.flat
 return {rows,papers};
 }
 const {rows,papers}=generate();
+const standard=JSON.parse(readFileSync('content/launch/standard-problems.json','utf8'));
+if(standard.length!==60)throw Error('Expected 60 standard problems');
+const subjects=['Physics','Chemistry','Mathematics'];
+for(let k=0;k<10;k++)for(let si=0;si<3;si++){
+ const items=standard.filter(q=>q.subject===subjects[si]);
+ if(items.length!==20)throw Error('Invalid standard subject count');
+ papers[k].question_ids[si*25]=items[k].id;
+ papers[k].question_ids[si*25+20]=items[10+k].id;
+}
+rows.push(...standard);
+if(new Set(rows.map(q=>q.id)).size!==1140||new Set(rows.map(q=>q.question_text)).size!==1140||new Set(papers.flatMap(p=>p.question_ids)).size!==750)throw Error('Merged content validation failed');
 const columns=["subject","chapter","topic","question_text","option_1","option_2","option_3","option_4","correct_answer","question_type","marks","negative_marks","difficulty","time_seconds","solution_text","tags","question_image_url"];
 const esc=v=>'"'+String(v??"").replaceAll('"','""')+'"';
 mkdirSync('content/launch',{recursive:true});

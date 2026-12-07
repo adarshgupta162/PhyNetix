@@ -9,8 +9,8 @@ const rows=subjects.flatMap(subject=>{
 });
 const papers=JSON.parse(readFileSync('content/launch/mock-papers.json','utf8'));
 const byId=new Map(rows.map(q=>[q.id,q]));
-assert.equal(rows.length,1080);assert.equal(byId.size,1080);
-assert.equal(new Set(rows.map(q=>q.question_text)).size,1080);
+assert.equal(rows.length,1140);assert.equal(byId.size,1140);
+assert.equal(new Set(rows.map(q=>q.question_text)).size,1140);
 assert.equal(papers.length,10);assert.equal(new Set(papers.flatMap(p=>p.question_ids)).size,750);
 const lit=v=>v==null?'NULL':"'"+String(v).replaceAll("'","''")+"'";
 const json=v=>lit(JSON.stringify(v))+'::jsonb';
@@ -24,7 +24,7 @@ for(const q of rows){
   assert(q.id&&q.solution_text&&q.question_text);
   if(q.question_type==='integer')assert(Number.isFinite(Number(q.correct_answer)));
   else{assert(/^[A-D]$/.test(q.correct_answer));assert.equal(new Set(options(q).map(o=>o.text)).size,4);}
-  insert('phynetix_library',['id','library_id','subject','chapter','topic','question_text','question_image_url','options','correct_answer','question_type','marks','negative_marks','difficulty','time_seconds','solution_text','tags','is_active'],[uid(q.id),lit(q.id),lit(q.subject),lit(q.chapter),lit(q.topic),lit(q.question_text),lit(q.question_image_url||null),json(options(q)),json(q.correct_answer),lit(type(q)),4,1,lit(q.difficulty),120,lit(q.solution_text),arr(q.tags.split(';')),'true']);
+  insert('phynetix_library',['id','library_id','subject','chapter','topic','question_text','question_image_url','options','correct_answer','question_type','marks','negative_marks','difficulty','time_seconds','solution_text','tags','is_active'],[uid(q.id),lit(q.id),lit(q.subject),lit(q.chapter),lit(q.topic),lit(q.question_text),lit(q.question_image_url||null),json(options(q)),json(q.correct_answer),lit(type(q)),4,1,lit(q.difficulty),Number(q.time_seconds),lit(q.solution_text),arr(q.tags.split(';')),'true']);
 }
 const batch='foundation-batch';
 insert('batches',['id','name','short_description','description','category','price','is_active','is_featured','features'],[uid(batch),lit('PhyNetix PCM Foundation Mock Series'),lit('Ten full-format foundation mock papers'),lit('Original foundation practice. Draft; review difficulty and content before publishing.'),lit('jee_main'),0,'false','false',json(['10 full-format mocks','Worked solutions','PCM performance analysis'])]);
@@ -41,15 +41,15 @@ for(const [paperIndex,p] of papers.entries()){
       assert.equal(selected.length,ti===0?20:5);
       insert('test_sections',['id','subject_id','name','section_type','order_index'],[uid(section),uid(sid),lit(ti===0?'Single Correct MCQ':'Numerical Answer'),lit(kind),ti]);
       for(const [qi,q] of selected.entries()){
-        insert('test_section_questions',['id','test_id','section_id','question_number','order_index','library_question_id','question_text','image_url','options','correct_answer','marks','negative_marks','difficulty','chapter','topic','solution_text','time_seconds'],[uid(p.id+':'+q.id),uid(p.id),uid(section),number++,qi,uid(q.id),lit(q.question_text),lit(q.question_image_url||null),json(options(q)),json(q.correct_answer),4,1,lit(q.difficulty),lit(q.chapter),lit(q.topic),lit(q.solution_text),120]);
+        insert('test_section_questions',['id','test_id','section_id','question_number','order_index','library_question_id','question_text','image_url','options','correct_answer','marks','negative_marks','difficulty','chapter','topic','solution_text','time_seconds'],[uid(p.id+':'+q.id),uid(p.id),uid(section),number++,qi,uid(q.id),lit(q.question_text),lit(q.question_image_url||null),json(options(q)),json(q.correct_answer),4,1,lit(q.difficulty),lit(q.chapter),lit(q.topic),lit(q.solution_text),Number(q.time_seconds)]);
       }
     }
   }
   assert.equal(number,76);
 }
 sql.push(`DO $$ BEGIN
-IF (SELECT count(*) FROM public.phynetix_library WHERE id IN (${rows.map(q=>uid(q.id)).join(',')})) <> 1080 THEN RAISE EXCEPTION 'Foundation library count mismatch'; END IF;
+IF (SELECT count(*) FROM public.phynetix_library WHERE id IN (${rows.map(q=>uid(q.id)).join(',')})) <> 1140 THEN RAISE EXCEPTION 'Foundation library count mismatch'; END IF;
 IF (SELECT count(*) FROM public.tests WHERE id IN (${papers.map(p=>uid(p.id)).join(',')})) <> 10 THEN RAISE EXCEPTION 'Mock test count mismatch'; END IF;
 IF (SELECT count(*) FROM public.test_section_questions WHERE test_id IN (${papers.map(p=>uid(p.id)).join(',')})) <> 750 THEN RAISE EXCEPTION 'Mock question count mismatch'; END IF;
 END $$;`,'COMMIT;');
-mkdirSync('content/launch/generated',{recursive:true});writeFileSync('content/launch/generated/seed-drafts.sql',sql.join('\n')+'\n');console.log('Validated draft seed: 1080 library questions, 10 tests, 750 test questions, 1 inactive batch.');
+mkdirSync('content/launch/generated',{recursive:true});writeFileSync('content/launch/generated/seed-drafts.sql',sql.join('\n')+'\n');console.log('Validated draft seed: 1140 library questions, 10 tests, 750 test questions, 1 inactive batch.');

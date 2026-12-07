@@ -271,7 +271,7 @@ export default function QuestionBankPage() {
   if (loading) {
     return (
       <DashboardLayout>
-      <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-8"><Link to="/question-bank/foundation" className="flex items-center justify-between gap-4 rounded-xl border bg-card p-4 hover:bg-muted/50"><div><h2 className="font-semibold">PCM Foundation Practice</h2><p className="text-sm text-muted-foreground">1,080 original questions with worked explanations</p></div><ChevronRight className="shrink-0" size={20}/></Link></div>
+      <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-8"><Link to="/question-bank/foundation" className="flex items-center justify-between gap-4 rounded-xl border bg-card p-4 hover:bg-muted/50"><div><h2 className="font-semibold">PCM Foundation Practice</h2><p className="text-sm text-muted-foreground">1,140 original questions with worked explanations</p></div><ChevronRight className="shrink-0" size={20}/></Link></div>
         <div className="min-h-screen flex items-center justify-center">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary" />
         </div>

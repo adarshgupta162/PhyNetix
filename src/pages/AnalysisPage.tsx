@@ -167,8 +167,9 @@ export default function AnalysisPage() {
       setCalibration(readCalibration(test.instructions_json));
 
       const { data: attempt } = await supabase.from("test_attempts").select("*")
-        .eq("test_id", testId).eq("user_id", user.id).single();
+        .eq("test_id", testId).eq("user_id", user.id).not("completed_at", "is", null).order("completed_at", {ascending:false}).limit(1).maybeSingle();
       if (!attempt || !attempt.completed_at) { toast.error("Complete the test before viewing analysis."); navigate("/tests"); return; }
+      if ((attempt.result_available_at && Date.parse(attempt.result_available_at) > Date.now()) || (attempt.awaiting_result && !attempt.result_available_at)) { toast.info("Your result has not been released yet."); navigate("/tests"); return; }
 
       const timePerQuestion: Record<string, number> = (attempt as any).time_per_question || {};
       const hasTimeData = Object.keys(timePerQuestion).length > 0;
@@ -292,19 +293,19 @@ export default function AnalysisPage() {
       const averageScore = allAttempts?.length ? Math.round(allAttempts.reduce((sum, a) => sum + (a.score || 0), 0) / allAttempts.length) : calculatedScore;
 
       const scoreDistribution = calculateScoreDistribution(allAttempts || [], calculatedScore);
-      const subjectRanks = subjectsArr.map(s => ({ name: s.name, rank: attempt.rank || 1, total: totalStudents, percentile: attempt.percentile || 100 }));
+      const subjectRanks: RankData["subjectRanks"] = []; // Subject ranks require actual per-subject cohort data.
 
       setTestName(test.name);
       setSubjects(subjectsArr);
       setQuestions(questionResults);
       setRankData({
-        rank: attempt.rank || 1, totalStudents, percentile: attempt.percentile || 100,
+        rank: attempt.rank ?? 0, totalStudents, percentile: attempt.percentile ?? 0,
         score: calculatedScore, topperScore, averageScore, subjectRanks, scoreDistribution,
       });
       setStats({
         score: calculatedScore, totalMarks, timeUsedSeconds: attempt.time_taken_seconds || 0,
         totalTimeSeconds: test.duration_minutes * 60, accuracy,
-        rank: attempt.rank || 1, totalStudents, percentile: attempt.percentile || 100,
+        rank: attempt.rank ?? 0, totalStudents, percentile: attempt.percentile ?? 0,
         attempted, totalQuestions: totalQ, positiveScore: totalPositiveScore,
         marksLost: totalNegativeScore, hasTimeData,
       });
@@ -491,7 +492,8 @@ export default function AnalysisPage() {
             />
           )}
 
-          {activeTab === "rank" && rankData && (
+          {activeTab === "rank" && (!rankData || rankData.rank <= 0) && <div className="rounded-xl border p-6 text-muted-foreground">Actual cohort ranks are not available yet.</div>}
+          {activeTab === "rank" && rankData && rankData.rank > 0 && (
             <RankCompare
               rank={rankData.rank} totalStudents={rankData.totalStudents}
               percentile={rankData.percentile} score={rankData.score}
