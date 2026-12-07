@@ -1,0 +1,362 @@
+[
+  {
+    "subject": "Physics",
+    "chapter": "Kinematics",
+    "topic": "Equations of Motion",
+    "concept": "Constant acceleration relates position, velocity and elapsed time. Choose signs consistently along one axis.",
+    "method": "Use v=u+at, s=ut+at²/2 and v²=u²+2as only while acceleration is constant. Pick the relation containing the known quantities.",
+    "example": "A body starts at 5 m/s and accelerates at 2 m/s² for 3 s: s=5×3+2×9/2=24 m."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Laws of Motion",
+    "topic": "Friction",
+    "concept": "Kinetic friction is μkN and opposes relative sliding. Static friction adjusts up to its maximum μsN.",
+    "method": "Draw each body's free-body diagram, find N, then apply ΣF=ma along the intended direction. Do not assume N=mg on an incline.",
+    "example": "A 4 kg block slides horizontally with μk=0.25 and g=10. Friction=10 N. A forward 18 N force gives a=2 m/s²."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Work, Energy and Power",
+    "topic": "Conservation of Energy",
+    "concept": "For conservative forces, K+U stays constant. Nonconservative work equals the change in mechanical energy.",
+    "method": "Write the initial and final energies at a common reference level; include friction or applied work if present.",
+    "example": "A 2 kg object falls 3 m from rest, g=10. Its final kinetic energy is 60 J and speed is √60 m/s."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Rotational Motion",
+    "topic": "Torque",
+    "concept": "Torque measures the turning effect of a force about a chosen axis: τ=rF sinθ.",
+    "method": "Identify the pivot, take perpendicular distance to the force line, and assign a consistent clockwise/anticlockwise sign. Use Στ=Iα for a fixed axis.",
+    "example": "A 10 N force acts perpendicular to a 0.4 m lever: torque magnitude=4 N m."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Gravitation",
+    "topic": "Gravitational Field and Potential",
+    "concept": "Outside a spherical mass, gravitational field magnitude is GM/r² and potential is −GM/r.",
+    "method": "Measure r from the centre, not from the surface. Use ratios to cancel G and M.",
+    "example": "At height R above a planet of radius R, the distance is 2R. Gravity falls to one quarter of its surface value."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Current Electricity",
+    "topic": "Resistance and Resistivity",
+    "concept": "Ohm's law V=IR applies to an ohmic element at fixed temperature. Series resistors carry equal current; parallel resistors share voltage.",
+    "method": "Reduce series and parallel groups or use Kirchhoff's rules. For a uniform wire, R=ρL/A.",
+    "example": "A 2 Ω and a 4 Ω resistor in series across 12 V draw 2 A; voltage drops are 4 V and 8 V."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Electrostatics",
+    "topic": "Capacitance",
+    "concept": "A capacitor stores charge Q=CV and energy U=CV²/2=Q²/(2C).",
+    "method": "Check whether the battery remains connected (fixed voltage) or is disconnected (fixed charge) before changing capacitance.",
+    "example": "A 4 μF capacitor at 10 V stores 200 μJ of energy."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Oscillations and Waves",
+    "topic": "Wave Motion",
+    "concept": "A wave's speed equals its frequency times wavelength. On an ideal taut string, v=√(T/μ).",
+    "method": "Calculate wave speed from medium properties where needed, then use v=fλ. Keep units consistent.",
+    "example": "A wave travels at 60 m/s with wavelength 2 m, so its frequency is 30 Hz."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Thermodynamics",
+    "topic": "First Law of Thermodynamics",
+    "concept": "With work done by the system positive, ΔU=Q−W.",
+    "method": "Assign signs to heat and work before substitution. For a cyclic process, total ΔU=0.",
+    "example": "A gas absorbs 250 J and performs 90 J of work. Its internal energy increases by 160 J."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Optics",
+    "topic": "Lenses",
+    "concept": "The thin-lens relation with the Cartesian sign convention is 1/f=1/v−1/u.",
+    "method": "For a real object on the incident side, u is negative. A converging lens has positive f; positive v means a real image on the opposite side.",
+    "example": "For f=10 cm and u=−15 cm, 1/v=1/10−1/15=1/30, so v=30 cm."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Magnetic Effects of Current and Magnetism",
+    "topic": "Magnetic Force on Current",
+    "concept": "A straight current-carrying wire in uniform B experiences force magnitude BIL sinθ.",
+    "method": "Identify the angle between current and field, not the angle with the force. Use the right-hand rule for direction.",
+    "example": "A 0.5 m wire carries 4 A perpendicular to 0.2 T; F=0.4 N."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Electromagnetic Induction and AC",
+    "topic": "Faraday's Law",
+    "concept": "A changing magnetic flux induces an emf ε=−N dΦ/dt; Lenz's law gives its sign.",
+    "method": "Compute flux through one turn, multiply by number of turns and divide by time for a uniform change.",
+    "example": "A 100-turn coil has a 2 mWb flux change per turn in 0.05 s. Induced emf magnitude=4 V."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Properties of Solids and Liquids",
+    "topic": "Bernoulli's Theorem",
+    "concept": "For steady incompressible nonviscous flow along a streamline, P+ρv²/2+ρgh is constant. A static fluid gives ΔP=ρgΔh.",
+    "method": "Choose two points and decide whether pressure, height or speed is known. Do not confuse gauge and absolute pressure.",
+    "example": "At 3 m below a water surface, gauge pressure is 1000×10×3=30 kPa."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Dual Nature of Matter and Radiation",
+    "topic": "Photoelectric Effect",
+    "concept": "Above threshold, maximum electron kinetic energy equals hf−φ, with stopping potential eVs=Kmax.",
+    "method": "Keep energy units consistent. In eV, the numerical stopping voltage in volts equals the maximum kinetic energy in eV.",
+    "example": "A 5 eV photon strikes a metal of work function 2 eV: maximum kinetic energy=3 eV, stopping voltage=3 V."
+  },
+  {
+    "subject": "Physics",
+    "chapter": "Atoms and Nuclei",
+    "topic": "Radioactivity",
+    "concept": "Radioactive decay follows N=N₀e^(−λt); half-life T½=ln2/λ.",
+    "method": "For an integer number of half-lives, repeatedly halve the population. For other times use the exponential law.",
+    "example": "A sample starts with 800 nuclei. After three half-lives, its expected remaining population is 100."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Some Basic Concepts in Chemistry",
+    "topic": "Stoichiometry",
+    "concept": "The mole relates particle count and mass through n=m/M. Balanced coefficients give mole ratios.",
+    "method": "Balance the chemical equation, convert all masses into moles, then use stoichiometric ratios and convert to the requested unit.",
+    "example": "36 g water (M=18 g/mol) contains 2 mol."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Some Basic Concepts in Chemistry",
+    "topic": "Limiting Reagent",
+    "concept": "The limiting reactant has the smallest ratio of available moles to its balanced coefficient.",
+    "method": "Calculate n/ν for each reagent. The smallest determines the reaction extent and theoretical product amount.",
+    "example": "For 2H₂+O₂→2H₂O, 3 mol H₂ and 2 mol O₂ give extent 1.5 mol and 3 mol water."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Solutions",
+    "topic": "Concentration Terms",
+    "concept": "Molarity uses solution volume (L), whereas molality uses solvent mass (kg).",
+    "method": "Identify the denominator explicitly. Dilution with unchanged solute gives M₁V₁=M₂V₂.",
+    "example": "0.20 mol solute in 0.50 L solution gives 0.40 M."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Solutions",
+    "topic": "Colligative Properties",
+    "concept": "For ideal dilute solutions, freezing-point depression ΔTf=iKfm and boiling-point elevation ΔTb=iKbm.",
+    "method": "Use molality, not molarity. Set i=1 for an ideal nonelectrolyte and use the supplied van't Hoff factor for other solutes.",
+    "example": "A nonelectrolyte at 0.2 mol/kg in a solvent with Kf=2 gives ΔTf=0.4 K."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Chemical Thermodynamics",
+    "topic": "Hess's Law",
+    "concept": "Enthalpy is a state function, so total ΔH depends only on initial and final states.",
+    "method": "Reverse equations by reversing ΔH, and scale ΔH whenever the whole equation is multiplied.",
+    "example": "If A→B has ΔH=−20 kJ and B→C has +5 kJ, A→C has −15 kJ."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Equilibrium",
+    "topic": "pH and pOH",
+    "concept": "For ideal dilute aqueous solutions, pH=−log₁₀[H⁺]. At 25°C, pH+pOH=14.",
+    "method": "Use the ion concentration after mixing or reaction. Apply pH+pOH=14 only at the stated temperature.",
+    "example": "[OH⁻]=10⁻³ M at 25°C gives pOH=3 and pH=11."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Redox Reactions and Electrochemistry",
+    "topic": "Electrochemical Cells",
+    "concept": "Oxidation occurs at the anode, reduction at the cathode. E°cell=E°cathode−E°anode using tabulated reduction potentials.",
+    "method": "Write the two half-reactions. Identify the spontaneous direction from Ecell; do not multiply electrode potential by stoichiometric coefficients.",
+    "example": "Cathode potential +0.34 V and anode reduction potential −0.76 V give E°cell=1.10 V."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Redox Reactions and Electrochemistry",
+    "topic": "Electrolysis",
+    "concept": "The number of moles of electrons transferred is Q/F. Product moles follow the half-reaction electron ratio.",
+    "method": "Find charge from I×t if needed, divide by F, then divide by electrons required per product particle.",
+    "example": "Cu²⁺+2e⁻→Cu; 2 faradays deposit one mole of copper at 100% efficiency."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Chemical Kinetics",
+    "topic": "Half-Life",
+    "concept": "A first-order reaction obeys ln([A]₀/[A])=kt, and t½=ln2/k.",
+    "method": "Convert percentage completion to fraction remaining. For first order, equal half-lives halve the concentration.",
+    "example": "If a first-order reaction is 87.5% complete, three half-lives have elapsed."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Atomic Structure",
+    "topic": "Bohr's Model",
+    "concept": "Hydrogen-like ion energy levels are Eₙ=−13.6Z²/n² eV in the Bohr model.",
+    "method": "For a transition, compute Efinal−Einitial. An upward transition absorbs energy; a downward transition emits it.",
+    "example": "Hydrogen at n=2 has energy −13.6/4=−3.4 eV."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Atomic Structure",
+    "topic": "Electronic Configuration",
+    "concept": "The maximum number of electrons in shell n is 2n². Orbitals hold two electrons with opposite spins.",
+    "method": "Use Aufbau ordering, Pauli exclusion and Hund's rule; note the common configuration exceptions and ionization ordering.",
+    "example": "The n=3 shell can hold 18 electrons, distributed over s, p and d subshells."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Chemical Bonding and Molecular Structure",
+    "topic": "Bond Parameters",
+    "concept": "Molecular orbital bond order is (bonding electrons−antibonding electrons)/2.",
+    "method": "Count electrons in the applicable MO configuration. Higher bond order often correlates with shorter, stronger bonds among related species.",
+    "example": "Ten bonding and six antibonding electrons give bond order 2."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Hydrocarbons",
+    "topic": "Alkanes",
+    "concept": "Acyclic saturated hydrocarbons have the formula CₙH₂ₙ₊₂; all carbon–carbon bonds are single.",
+    "method": "Use the carbon count and check that the compound is acyclic. Rings or multiple bonds reduce the hydrogen count.",
+    "example": "A five-carbon acyclic alkane is C₅H₁₂."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Basic Principles of Organic Chemistry",
+    "topic": "Isomerism",
+    "concept": "For hydrocarbons, the degree of unsaturation is (2C+2−H)/2. Rings and double bonds contribute one, triple bonds two.",
+    "method": "Compute DBE before drawing possible structures; DBE alone does not uniquely specify a structure.",
+    "example": "C₆H₆ has DBE=(14−6)/2=4, compatible with benzene's ring and three π bonds."
+  },
+  {
+    "subject": "Chemistry",
+    "chapter": "Equilibrium",
+    "topic": "Chemical Equilibrium",
+    "concept": "Kc expresses product activities over reactant activities raised to stoichiometric powers; in elementary dilute cases, concentrations approximate activities.",
+    "method": "Balance the reaction first. Exclude pure solids and liquids. Compare reaction quotient Q with K to infer direction.",
+    "example": "For A⇌B with [A]=0.20 M and [B]=0.60 M, Kc=3."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Quadratic Equations",
+    "topic": "Roots and Coefficients",
+    "concept": "For ax²+bx+c=0, roots α,β satisfy α+β=−b/a and αβ=c/a.",
+    "method": "Use symmetric expressions to avoid solving roots individually. For example α²+β²=(α+β)²−2αβ.",
+    "example": "x²−7x+12=0 gives α²+β²=49−24=25."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Matrices and Determinants",
+    "topic": "Determinants",
+    "concept": "For a 2×2 matrix with rows (a,b),(c,d), det=ad−bc. A square matrix is invertible iff its determinant is nonzero.",
+    "method": "For larger matrices use row operations or cofactor expansion. Track sign changes and scaling factors.",
+    "example": "For rows (3,2),(1,4), determinant=12−2=10."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Sequence and Series",
+    "topic": "Arithmetic Progression",
+    "concept": "An AP has aₙ=a+(n−1)d and Sₙ=n[2a+(n−1)d]/2.",
+    "method": "Identify the first term, common difference and number of terms. Do not confuse index with value.",
+    "example": "For 3,7,11,… the sum of the first five terms is 5(6+16)/2=55."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Sequence and Series",
+    "topic": "Geometric Progression",
+    "concept": "A GP has aₙ=ar^(n−1). Finite sum is a(1−rⁿ)/(1−r) for r≠1; infinite sum exists for |r|<1.",
+    "method": "Distinguish finite and infinite series; use nr? No: the common ratio is raised to the number of terms.",
+    "example": "For a=6,r=1/2, infinite sum=6/(1−1/2)=12."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Permutations and Combinations",
+    "topic": "Combinations",
+    "concept": "When order is irrelevant, C(n,r)=n!/[r!(n−r)!]. If order matters use permutations.",
+    "method": "Break selection into independent stages and multiply. Add counts for mutually exclusive cases.",
+    "example": "Choose a committee of 3 from 6 people: C(6,3)=20."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Binomial Theorem",
+    "topic": "General Term",
+    "concept": "The general term in (a+b)ⁿ is C(n,k)a^(n−k)b^k for k=0,…,n.",
+    "method": "Translate the requested power into an equation for k; substitute only if k is an integer in range.",
+    "example": "Coefficient of x² in (1+2x)⁴ is C(4,2)×2²=24."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Limits, Continuity and Differentiability",
+    "topic": "Derivatives",
+    "concept": "The derivative is the instantaneous rate of change. Use power, product, quotient and chain rules.",
+    "method": "Differentiate symbolically before substituting a numerical point. For a composition multiply inner and outer derivatives.",
+    "example": "If f(x)=3x²+2x, f′(x)=6x+2 and f′(2)=14."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Applications of Derivatives",
+    "topic": "Maxima and Minima",
+    "concept": "An interior differentiable extremum requires f′(x)=0, though this condition alone is not sufficient.",
+    "method": "Find stationary points and endpoints, then use sign changes or the second derivative test. Compare values for global extrema.",
+    "example": "f(x)=x²−6x+11=(x−3)²+2, so its global minimum is 2."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Integral Calculus",
+    "topic": "Definite Integrals",
+    "concept": "The fundamental theorem evaluates ∫ₐᵇ f(x)dx as F(b)−F(a) when F′=f.",
+    "method": "Choose an antiderivative, check bounds carefully, and use signed area unless geometric area is requested.",
+    "example": "∫₀² (3x+1)dx=[3x²/2+x]₀²=8."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Differential Equations",
+    "topic": "First Order Differential Equations",
+    "concept": "A first-order equation links a function and its first derivative. Initial conditions determine constants.",
+    "method": "For dy/dx=g(x), integrate both sides. For separable dy/dx=g(x)h(y), separate where h(y)≠0 and check constant solutions separately.",
+    "example": "dy/dx=4x, y(0)=2 gives y=2x²+2 and y(3)=20."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Coordinate Geometry",
+    "topic": "Straight Lines",
+    "concept": "The slope of a nonvertical line is Δy/Δx. In y=mx+c, m is slope and c is y-intercept.",
+    "method": "Use the point-slope form y−y₁=m(x−x₁). For distance to Ax+By+C=0, divide |Ax₀+By₀+C| by √(A²+B²).",
+    "example": "The line with slope 2 through (1,3) has equation y=2x+1."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Three Dimensional Geometry",
+    "topic": "Distance Formula",
+    "concept": "Distance between points is the square root of the sum of squares of coordinate differences.",
+    "method": "Subtract corresponding coordinates before squaring. The order of subtraction does not matter for distance.",
+    "example": "Distance between (1,2,3) and (4,6,3) is √(9+16)=5."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Vector Algebra",
+    "topic": "Dot Product",
+    "concept": "For vectors u,v, u·v=Σuᵢvᵢ=|u||v|cosθ.",
+    "method": "Multiply corresponding components and add; orthogonality of nonzero vectors is equivalent to zero dot product.",
+    "example": "(1,2,3)·(2,0,−1)=2−3=−1."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Statistics and Probability",
+    "topic": "Mean",
+    "concept": "The arithmetic mean is sum of observations divided by count. For grouped data, use frequencies as weights.",
+    "method": "Check whether all observations have equal weight. Adding a constant to every observation adds that constant to the mean.",
+    "example": "Mean of 2,4,6,8 is 20/4=5."
+  },
+  {
+    "subject": "Mathematics",
+    "chapter": "Complex Numbers",
+    "topic": "Modulus",
+    "concept": "For z=a+bi, |z|=√(a²+b²), and z conjugate times z equals |z|².",
+    "method": "Separate real and imaginary parts. Use the modulus product rule and conjugate for division.",
+    "example": "For z=5+12i, |z|=13."
+  }
+]

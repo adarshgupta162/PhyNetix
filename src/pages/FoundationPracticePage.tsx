@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import Papa from "papaparse";
 import { ArrowLeft, ArrowRight, CheckCircle2, XCircle } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -17,9 +17,12 @@ const bank = Object.fromEntries(Object.entries(subjectData).map(([subject,raw]) 
   return [subject, parsed.errors.length ? [] : parsed.data];
 })) as Record<Subject,PracticeQuestion[]>;
 export default function FoundationPracticePage() {
-  const [subject,setSubject] = useState<Subject>("Physics");
-  const [chapter,setChapter] = useState("");
-  const [query,setQuery] = useState("");
+  const [params] = useSearchParams();
+  const requestedSubject = params.get("subject");
+  const initialSubject: Subject = requestedSubject && Object.prototype.hasOwnProperty.call(subjectData,requestedSubject) ? requestedSubject as Subject : "Physics";
+  const [subject,setSubject] = useState<Subject>(initialSubject);
+  const [chapter,setChapter] = useState(params.get("chapter") || "");
+  const [query,setQuery] = useState(params.get("topic") || "");
   const [page,setPage] = useState(0);
   const [answers,setAnswers] = useState<Record<string,string>>({});
   const [checked,setChecked] = useState<Record<string,boolean>>({});
@@ -43,6 +46,7 @@ export default function FoundationPracticePage() {
         <div className="rounded-lg border bg-card px-4 py-3"><div className="text-xl font-semibold tabular-nums">{attempted}/{items.length}</div><div className="text-xs text-muted-foreground">Attempted this session</div></div>
       </div>
     </header>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"><div><h2 className="font-semibold">Need a concept refresher?</h2><p className="text-sm text-muted-foreground">45 foundation lessons with worked examples and linked practice.</p></div><Button asChild variant="outline" size="sm"><Link to="/question-bank/foundation/courses">Study courses <ArrowRight size={15} className="ml-2"/></Link></Button></div>
     <div className="space-y-4 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap gap-2">{(Object.keys(bank) as Subject[]).map(s=><Button key={s} variant={subject===s?"default":"outline"} onClick={()=>{setSubject(s);setChapter("");setQuery("");setPage(0);}}>{s} <span className="ml-2 text-xs opacity-70">{bank[s].length}</span></Button>)}</div>
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Chapter<select className="mt-1 block h-10 w-full rounded-md border bg-background px-3" value={chapter} onChange={e=>{setChapter(e.target.value);setPage(0);}}><option value="">All chapters</option>{chapters.map(c=><option key={c}>{c}</option>)}</select></label><label className="text-sm">Search<Input className="mt-1" placeholder="Search questions or topics" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label></div>
